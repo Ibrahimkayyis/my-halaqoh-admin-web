@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useTheme } from "next-themes";
 import { Moon, Sun, Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { useAuth } from "@/features/auth/hooks/use-auth";
 
 const navLinks = [
   { label: "Fitur", href: "#fitur" },
@@ -17,8 +18,12 @@ const navLinks = [
 
 export function LandingNavbar() {
   const { theme, setTheme } = useTheme();
+  const { isAuthenticated } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  const portalHref = isAuthenticated ? "/dashboard" : "/login";
+  const portalLabel = isAuthenticated ? "Buka Dashboard" : "Masuk Web Admin";
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -106,14 +111,14 @@ export function LandingNavbar() {
 
               {/* Web Admin Portal CTA */}
               <Link
-                href="/login"
+                href={portalHref}
                 className={`hidden sm:inline-flex items-center justify-center px-4 py-2 min-h-[44px] rounded-lg text-sm font-semibold transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#115D69] ${
                   scrolled
                     ? "bg-[#115D69] text-white hover:bg-[#0E4F5A] dark:bg-[#14B8A6] dark:text-slate-950 dark:hover:bg-[#0d9488]"
                     : "bg-white text-[#115D69] hover:bg-white/95"
                 }`}
               >
-                Masuk Web Admin
+                {portalLabel}
               </Link>
 
               {/* Mobile Hamburger Toggle */}
@@ -160,11 +165,11 @@ export function LandingNavbar() {
               ))}
               <div className="pt-3 border-t border-gray-200 dark:border-gray-800">
                 <Link
-                  href="/login"
+                  href={portalHref}
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center justify-center w-full py-3 rounded-lg text-sm font-semibold bg-[#115D69] text-white hover:bg-[#0e4f5a] dark:bg-[#14B8A6] dark:text-slate-950 transition-colors cursor-pointer"
                 >
-                  Masuk Web Admin
+                  {portalLabel}
                 </Link>
               </div>
             </div>

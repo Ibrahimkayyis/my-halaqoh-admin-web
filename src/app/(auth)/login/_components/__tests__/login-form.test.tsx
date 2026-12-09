@@ -19,11 +19,14 @@ describe("LoginForm Component", () => {
     });
   });
 
-  it("should render input fields and submit button", () => {
+  it("should render input fields, unchecked remember me checkbox, and submit button", () => {
     renderWithProviders(<LoginForm />);
 
     expect(screen.getByLabelText(/NIP \/ NIS/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Kata Sandi|Password/i)).toBeInTheDocument();
+    const rememberCheckbox = screen.getByRole("checkbox", { name: /Ingat saya|Remember me/i });
+    expect(rememberCheckbox).toBeInTheDocument();
+    expect(rememberCheckbox).not.toBeChecked();
     expect(screen.getByRole("button", { name: /Log In|Masuk|Sign In/i })).toBeInTheDocument();
   });
 
@@ -53,7 +56,7 @@ describe("LoginForm Component", () => {
     expect(passwordInput).toHaveAttribute("type", "text");
   });
 
-  it("should call login action when form is submitted with values", async () => {
+  it("should call login action with rememberMe=false by default", async () => {
     renderWithProviders(<LoginForm />);
 
     const identifierInput = screen.getByLabelText(/NIP \/ NIS/i);
@@ -65,7 +68,26 @@ describe("LoginForm Component", () => {
     await userEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(authActions.login).toHaveBeenCalledWith("19880501201501", "secret123");
+      expect(authActions.login).toHaveBeenCalledWith("19880501201501", "secret123", false);
+    });
+  });
+
+  it("should call login action with rememberMe=true when checkbox is checked", async () => {
+    renderWithProviders(<LoginForm />);
+
+    const identifierInput = screen.getByLabelText(/NIP \/ NIS/i);
+    const passwordInput = screen.getByLabelText(/Kata Sandi|Password/i);
+    const rememberCheckbox = screen.getByRole("checkbox", { name: /Ingat saya|Remember me/i });
+    const submitBtn = screen.getByRole("button", { name: /Log In|Masuk|Sign In/i });
+
+    await userEvent.type(identifierInput, "19880501201501");
+    await userEvent.type(passwordInput, "secret123");
+    await userEvent.click(rememberCheckbox);
+    expect(rememberCheckbox).toBeChecked();
+    await userEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(authActions.login).toHaveBeenCalledWith("19880501201501", "secret123", true);
     });
   });
 

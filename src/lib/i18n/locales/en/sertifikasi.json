@@ -132,5 +132,14 @@
     "allGuruAddedWarning": "All registered teachers are already part of the examiner team.",
     "loadingList": "Loading examiner team...",
     "emptyList": "No examiners registered yet."
+  },
+  "report": {
+    "generateButton": "Generate PDF Report",
+    "dialogTitle": "Generate Tahfidz Certification Report",
+    "dialogDesc": "Export passed certification recap by program and level (SMP & SMA) in PDF format.",
+    "previewTitle": "Tahfidz Certification Report Preview",
+    "backToFilter": "Back",
+    "previewPdf": "Preview PDF",
+    "downloadPdf": "Download PDF"
   }
 }

@@ -24,7 +24,7 @@ describe("Auth Actions", () => {
     });
   });
 
-  it("should login successfully when user is an admin", async () => {
+  it("should login successfully when user is an admin and pass rememberMe flag", async () => {
     const mockFirebaseUser = { uid: "admin-uid-123" };
     const mockUserDoc: User = {
       uid: "admin-uid-123",
@@ -38,12 +38,35 @@ describe("Auth Actions", () => {
     vi.mocked(firebaseAuth.signInWithIdentifier).mockResolvedValue(mockFirebaseUser as any);
     vi.mocked(userQueries.getUserDoc).mockResolvedValue(mockUserDoc);
 
-    await login("19880501201501", "secret123");
+    await login("19880501201501", "secret123", true);
 
     const state = useAuthStore.getState();
+    expect(firebaseAuth.signInWithIdentifier).toHaveBeenCalledWith("19880501201501", "secret123", true);
     expect(state.status).toBe("authenticated");
     expect(state.user).toEqual(mockUserDoc);
     expect(state.errorMessage).toBeNull();
+  });
+
+  it("should login successfully when user is a super_admin", async () => {
+    const mockFirebaseUser = { uid: "super-admin-uid-1" };
+    const mockUserDoc: User = {
+      uid: "super-admin-uid-1",
+      identifier: "superadmin",
+      role: "super_admin",
+      displayName: "Super Admin",
+      linkedDocId: "",
+      programType: null,
+    };
+
+    vi.mocked(firebaseAuth.signInWithIdentifier).mockResolvedValue(mockFirebaseUser as any);
+    vi.mocked(userQueries.getUserDoc).mockResolvedValue(mockUserDoc);
+
+    await login("superadmin", "secret123");
+
+    const state = useAuthStore.getState();
+    expect(firebaseAuth.signInWithIdentifier).toHaveBeenCalledWith("superadmin", "secret123", false);
+    expect(state.status).toBe("authenticated");
+    expect(state.user).toEqual(mockUserDoc);
   });
 
   it("should reject login and sign out if user role is not admin", async () => {

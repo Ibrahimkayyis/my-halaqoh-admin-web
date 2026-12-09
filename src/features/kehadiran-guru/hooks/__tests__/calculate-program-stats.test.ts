@@ -220,4 +220,88 @@ describe("calculateProgramStats Scenarios & Donut Chart Impact", () => {
     expect(summary.inactiveCount).toBe(1);
     expect(guruList[0].status).toBe("inactive");
   });
+
+  it("Scenario 11: Guru Asli substituted by Badal -> status 'badal', isActive = false, does NOT increase activeCount", () => {
+    const gurus = [mockGuru("g1", "Guru Asli A", "R"), mockGuru("g2", "Guru Asli B", "R")];
+    const halaqohs = [mockHalaqoh("h1", "g1", "R"), mockHalaqoh("h2", "g2", "R")];
+    const absensi: AbsensiRecord[] = [
+      {
+        ...mockAbsensi("a1", "g1", "shubuh"),
+        isBadal: true,
+        badalGuruId: "badal-1",
+        badalGuruNama: "Ustadz Badal Ahmad",
+      },
+      mockAbsensi("a2", "g2", "shubuh"), // g2 hadir sendiri
+    ];
+
+    const { summary, guruList } = calculateProgramStats("R", gurus, halaqohs, absensi, "shubuh");
+
+    expect(summary.totalGuru).toBe(2);
+    expect(summary.activeCount).toBe(1); // Only g2 is counted active
+    expect(summary.badalCount).toBe(1); // g1 is counted as badal
+    expect(summary.inactiveCount).toBe(0);
+    expect(summary.activePercentage).toBe(50); // 1 active / 2 total with halaqoh
+
+    const g1Attendance = guruList.find((g) => g.guruId === "g1");
+    expect(g1Attendance?.status).toBe("badal");
+    expect(g1Attendance?.isActive).toBe(false);
+    expect(g1Attendance?.badalInfo?.badalGuruNama).toBe("Ustadz Badal Ahmad");
+
+    const g2Attendance = guruList.find((g) => g.guruId === "g2");
+    expect(g2Attendance?.status).toBe("active");
+    expect(g2Attendance?.isActive).toBe(true);
+  });
+
+  it("Scenario 12: Permanent Badal Teacher in guruList is excluded from regular halaqoh stats", () => {
+    const gurus: Guru[] = [
+      mockGuru("g1", "Guru Reguler", "R"),
+      {
+        ...mockGuru("gb1", "Ustadz Badal 1", "R"),
+        isBadal: true,
+      },
+    ];
+    const halaqohs = [mockHalaqoh("h1", "g1", "R")];
+    const absensi = [mockAbsensi("a1", "g1", "shubuh")];
+
+    const { summary, guruList } = calculateProgramStats("R", gurus, halaqohs, absensi, "shubuh");
+
+    // Only 1 regular guru, the badal teacher is excluded
+    expect(summary.totalGuru).toBe(1);
+    expect(summary.totalWithHalaqoh).toBe(1);
+    expect(summary.activeCount).toBe(1);
+    expect(summary.noHalaqohCount).toBe(0);
+    expect(guruList).toHaveLength(1);
+    expect(guruList[0].guruId).toBe("g1");
+  });
+
+  it("Scenario 13: Mixed session: 1 active, 1 badal, 1 inactive -> 33% active percentage", () => {
+    const gurus = [
+      mockGuru("g1", "Guru Active", "R"),
+      mockGuru("g2", "Guru Dibadalkan", "R"),
+      mockGuru("g3", "Guru Inactive", "R"),
+    ];
+    const halaqohs = gurus.map((g) => mockHalaqoh(`h-${g.id}`, g.id, "R"));
+    const absensi: AbsensiRecord[] = [
+      mockAbsensi("a1", "g1", "shubuh"),
+      {
+        ...mockAbsensi("a2", "g2", "shubuh"),
+        isBadal: true,
+        badalGuruId: "badal-x",
+        badalGuruNama: "Ustadz Pengganti",
+      },
+    ];
+
+    const { summary, guruList } = calculateProgramStats("R", gurus, halaqohs, absensi, "shubuh");
+
+    expect(summary.totalGuru).toBe(3);
+    expect(summary.activeCount).toBe(1);
+    expect(summary.badalCount).toBe(1);
+    expect(summary.inactiveCount).toBe(1);
+    expect(summary.activePercentage).toBe(33); // 1 / 3 * 100
+
+    // Sorting: active first, then badal, then inactive
+    expect(guruList[0].status).toBe("active");
+    expect(guruList[1].status).toBe("badal");
+    expect(guruList[2].status).toBe("inactive");
+  });
 });

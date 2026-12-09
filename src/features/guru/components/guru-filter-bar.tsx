@@ -17,6 +17,8 @@ interface GuruFilterBarProps {
   setSearch: (s: string) => void;
   selectedProgram: string;
   setSelectedProgram: (p: string) => void;
+  selectedRole?: string;
+  setSelectedRole?: (r: string) => void;
   filteredCount: number;
   totalCount: number;
 }
@@ -26,6 +28,8 @@ export function GuruFilterBar({
   setSearch,
   selectedProgram,
   setSelectedProgram,
+  selectedRole = "semua",
+  setSelectedRole,
   filteredCount,
   totalCount,
 }: GuruFilterBarProps) {
@@ -52,19 +56,43 @@ export function GuruFilterBar({
         </div>
 
         {/* Filters */}
-        <div className="flex items-center justify-between sm:justify-start gap-2 bg-surface border border-border/60 rounded-lg px-3 py-1.5 shadow-xs w-full sm:w-auto">
+        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 bg-surface border border-border/60 rounded-lg px-3 py-1.5 shadow-xs w-full sm:w-auto">
           <span className="text-xs sm:text-sm font-medium text-muted-foreground mr-1 shrink-0">
             {t("common:actions.filter")}:
           </span>
           
+          {/* Filter Tipe Guru (Semua / Halaqoh / Badal) */}
+          {setSelectedRole && (
+            <Select 
+              value={selectedRole} 
+              onValueChange={(val) => setSelectedRole(val || "semua")}
+            >
+              <SelectTrigger className="w-full sm:w-[140px] bg-transparent border-0 shadow-none focus:ring-0 text-xs sm:text-sm h-7 sm:h-8">
+                <SelectValue placeholder="Tipe Guru">
+                  {selectedRole === "semua" 
+                    ? "Semua Tipe" 
+                    : selectedRole === "badal" 
+                    ? "Guru Badal" 
+                    : "Guru Halaqoh"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="semua">Semua Tipe</SelectItem>
+                <SelectItem value="halaqoh">Guru Halaqoh</SelectItem>
+                <SelectItem value="badal">Guru Badal</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+
+          {/* Filter Program */}
           <Select 
             value={selectedProgram} 
             onValueChange={(val) => setSelectedProgram(val || "semua")}
           >
-            <SelectTrigger className="w-full sm:w-[160px] bg-transparent border-0 shadow-none focus:ring-0 text-xs sm:text-sm h-7 sm:h-8">
+            <SelectTrigger className="w-full sm:w-[150px] bg-transparent border-0 shadow-none focus:ring-0 text-xs sm:text-sm h-7 sm:h-8">
               <SelectValue placeholder={t("common:labels.program")}>
                 {selectedProgram === "semua" 
-                  ? t("common:labels.program") 
+                  ? t("common:labels.allPrograms") 
                   : (programList.find((p) => p.id === selectedProgram)?.nama || selectedProgram)}
               </SelectValue>
             </SelectTrigger>

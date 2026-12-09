@@ -13,12 +13,17 @@ export function useAuthListener() {
         store.setUnauthenticated();
         return;
       }
-      const userDoc = await getUserDoc(firebaseUser.uid);
-      if (!userDoc || (userDoc.role !== "admin" && userDoc.role !== "super_admin")) {
+      try {
+        const userDoc = await getUserDoc(firebaseUser.uid);
+        if (!userDoc || (userDoc.role !== "admin" && userDoc.role !== "super_admin")) {
+          store.setUnauthenticated();
+          return;
+        }
+        store.setAuthenticated(userDoc);
+      } catch (error) {
+        console.error("Failed to restore auth session:", error);
         store.setUnauthenticated();
-        return;
       }
-      store.setAuthenticated(userDoc);
     });
     return () => unsubscribe();
   }, []);
@@ -30,6 +35,7 @@ export function useAuth() {
   const errorMessage = useAuthStore((s) => s.errorMessage);
 
   return {
+    status,
     user,
     errorMessage,
     isLoading: status === "idle" || status === "loading",

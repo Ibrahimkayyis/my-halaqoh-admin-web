@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useMemo } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import {
@@ -28,9 +28,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 import { useGuruDetail } from "@/features/guru/hooks/use-guru-detail";
-import { useResetPasswordGuru } from "@/features/guru/hooks/use-guru";
+import { useResetPasswordGuru, useGetGuru } from "@/features/guru/hooks/use-guru";
 import { GuruFormDialog } from "@/features/guru/components/guru-form-dialog";
+import { GuruBadalDetailView } from "@/features/guru/components/guru-badal-detail-view";
 import { useSmartBack } from "@/hooks/use-smart-back";
+import { isValidAuthUid } from "@/lib/utils/auth-uid";
+import { toast } from "sonner";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -45,7 +48,18 @@ export default function GuruDetailPage({ params }: PageProps) {
   const [copiedNip, setCopiedNip] = useState(false);
 
   const { guru, halaqoh, members, isLoading } = useGuruDetail(guruId);
+  const { data: allGuru = [] } = useGetGuru();
   const resetPasswordMutation = useResetPasswordGuru();
+
+  const parentGuru = useMemo(() => {
+    if (!guru?.parentGuruId) return null;
+    return allGuru.find((g) => g.id === guru.parentGuruId) || null;
+  }, [allGuru, guru?.parentGuruId]);
+
+  const linkedBadalGuru = useMemo(() => {
+    if (!guru || guru.isBadal) return null;
+    return allGuru.find((g) => g.isBadal && g.parentGuruId === guru.id) || null;
+  }, [allGuru, guru]);
 
   const handleCopyNip = () => {
     if (!guru?.nip) return;
@@ -54,8 +68,13 @@ export default function GuruDetailPage({ params }: PageProps) {
     setTimeout(() => setCopiedNip(false), 2000);
   };
 
+  const hasValidAuth = isValidAuthUid(guru?.authUid);
+
   const handleResetPassword = () => {
-    if (!guru?.authUid) return;
+    if (!guru || !isValidAuthUid(guru.authUid)) {
+      toast.error("Akun Autentikasi ustadz belum aktif atau tidak valid.");
+      return;
+    }
     if (
       confirm(
         `Apakah Anda yakin ingin mereset password untuk ustadz ${guru.nama}? Password akan dikembalikan ke default: "generasi554"`
@@ -148,9 +167,9 @@ export default function GuruDetailPage({ params }: PageProps) {
             variant="outline"
             size="sm"
             onClick={handleResetPassword}
-            disabled={!guru.authUid || resetPasswordMutation.isPending}
+            disabled={!hasValidAuth || resetPasswordMutation.isPending}
             className="flex-1 sm:flex-initial gap-1.5 text-xs font-medium"
-            title={!guru.authUid ? "Akun Auth belum aktif" : "Reset Password"}
+            title={!hasValidAuth ? "Akun Auth belum aktif atau tidak valid" : "Reset Password"}
           >
             <KeyRound className="h-3.5 w-3.5" />
             {t("guru:detail.resetPasswordButton")}
@@ -169,6 +188,55 @@ export default function GuruDetailPage({ params }: PageProps) {
 
       {/* Main Container */}
       <div className="space-y-4 sm:space-y-6">
+        {/* Linked Badal / Parent Banner */}
+        {linkedBadalGuru && (
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-primary/10 text-primary shrink-0">
+                <UserCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">
+                  Memiliki Akun Khusus Badal: {linkedBadalGuru.nama} ({linkedBadalGuru.nip})
+                </p>
+                <p className="text-muted-foreground text-[11px]">
+                  Akun khusus ini digunakan saat ustadz bertugas membadali halaqoh rekan pengajar lain.
+                </p>
+              </div>
+            </div>
+            <Link href={`/guru/${linkedBadalGuru.id}`}>
+              <Button size="sm" variant="outline" className="text-xs h-7 gap-1 bg-background hover:bg-muted cursor-pointer shrink-0">
+                <span>Lihat Akun Badal</span>
+                <ArrowRight className="w-3 h-3" />
+              </Button>
+            </Link>
+          </div>
+        )}
+
+        {parentGuru && (
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-primary/10 text-primary shrink-0">
+                <UserCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">
+                  Akun Guru Pengajar Utama: {parentGuru.nama} ({parentGuru.nip})
+                </p>
+                <p className="text-muted-foreground text-[11px]">
+                  Akun badal ini ditautkan dengan profil pengajar utama yang mengampu kelompok halaqoh.
+                </p>
+              </div>
+            </div>
+            <Link href={`/guru/${parentGuru.id}`}>
+              <Button size="sm" variant="outline" className="text-xs h-7 gap-1 bg-background hover:bg-muted cursor-pointer shrink-0">
+                <span>Lihat Akun Utama</span>
+                <ArrowRight className="w-3 h-3" />
+              </Button>
+            </Link>
+          </div>
+        )}
+
         {/* Section 1: Profil Ustadz Pengampu Card */}
         <Card className="rounded-xl border border-border/60 bg-card shadow-xs overflow-hidden">
           {/* Header Banner */}
@@ -203,7 +271,13 @@ export default function GuruDetailPage({ params }: PageProps) {
                         ? t("common:labels.programReguler")
                         : t("common:labels.programTakhassus")}
                     </Badge>
-                    {guru.authUid ? (
+                    {guru.isBadal && (
+                      <Badge className="font-semibold text-xs rounded-md px-2.5 py-0.5 bg-primary/10 text-primary border border-primary/20 shadow-none">
+                        <UserCheck className="h-3 w-3 mr-1" />
+                        Guru Badal
+                      </Badge>
+                    )}
+                    {hasValidAuth ? (
                       <Badge className="font-semibold text-xs rounded-md px-2.5 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-none">
                         <UserCheck className="h-3 w-3 mr-1" />
                         {t("guru:detail.authActive")}
@@ -219,7 +293,9 @@ export default function GuruDetailPage({ params }: PageProps) {
                   </div>
 
                   <p className="text-xs text-muted-foreground font-medium">
-                    Tenaga Pendidik & Ustadz Pembimbing Halaqoh Al-Qur&apos;an Pesantren
+                    {guru.isBadal
+                      ? `Tenaga Pendidik & Guru Badal (Pengganti) Program ${guru.program === "T" ? "Takhassus" : "Reguler"}`
+                      : "Tenaga Pendidik & Ustadz Pembimbing Halaqoh Al-Qur'an Pesantren"}
                   </p>
                 </div>
               </div>
@@ -341,11 +417,11 @@ export default function GuruDetailPage({ params }: PageProps) {
                 <div className="flex items-center gap-2">
                   <Shield className="h-4 w-4 text-primary shrink-0" />
                   <p className="text-base font-bold text-foreground">
-                    {guru.authUid ? "Akun Terdaftar" : "Belum Aktif"}
+                    {hasValidAuth ? "Akun Terdaftar" : "Belum Aktif"}
                   </p>
                 </div>
                 <span className="text-[11px] text-muted-foreground block">
-                  {guru.authUid ? "Dapat login ke aplikasi guru" : "Belum dibuatkan akun Auth"}
+                  {hasValidAuth ? "Dapat login ke aplikasi guru" : "Belum dibuatkan akun Auth"}
                 </span>
               </div>
 
@@ -370,80 +446,84 @@ export default function GuruDetailPage({ params }: PageProps) {
           </div>
         </Card>
 
-        {/* Section 2: Kelompok Halaqoh Binaan Card */}
-        <Card className="rounded-xl border border-border/60 bg-card shadow-xs overflow-hidden">
-          <div className="p-4 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-primary" />
-                  <h3 className="text-base font-bold text-foreground tracking-tight">
-                    {t("guru:detail.halaqohSection")}
-                  </h3>
+        {/* Section 2: If Guru Badal, render dedicated Badal History & Stats; else render Kelompok Halaqoh Binaan */}
+        {guru.isBadal ? (
+          <GuruBadalDetailView guru={guru} />
+        ) : (
+          <Card className="rounded-xl border border-border/60 bg-card shadow-xs overflow-hidden">
+            <div className="p-4 sm:p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-primary" />
+                    <h3 className="text-base font-bold text-foreground tracking-tight">
+                      {t("guru:detail.halaqohSection")}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("guru:detail.halaqohSectionDesc")}
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("guru:detail.halaqohSectionDesc")}
-                </p>
+
+                {halaqoh && (
+                  <Badge variant="outline" className="text-xs font-semibold border-primary/30 text-primary bg-primary/5">
+                    1 Kelompok Diampu
+                  </Badge>
+                )}
               </div>
 
-              {halaqoh && (
-                <Badge variant="outline" className="text-xs font-semibold border-primary/30 text-primary bg-primary/5">
-                  1 Kelompok Diampu
-                </Badge>
-              )}
-            </div>
-
-            {halaqoh ? (
-              <div className="p-4 sm:p-5 rounded-xl border border-border/60 bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start sm:items-center gap-3.5 sm:gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-lg border border-primary/20 shrink-0">
-                    <BookOpen className="h-6 w-6" />
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="text-base sm:text-lg font-bold text-foreground">
-                        {halaqoh.nama}
-                      </h4>
-                      <Badge variant="outline" className="font-semibold text-xs rounded-md px-2 py-0.5 border-primary/20 text-primary bg-primary/5">
-                        Kelas {halaqoh.kelas}
-                      </Badge>
-                      <Badge variant="secondary" className="font-semibold text-xs rounded-md px-2 py-0.5 text-primary bg-primary/10">
-                        Program {halaqoh.program === "T" ? "Takhassus" : "Reguler"}
-                      </Badge>
+              {halaqoh ? (
+                <div className="p-4 sm:p-5 rounded-xl border border-border/60 bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start sm:items-center gap-3.5 sm:gap-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-lg border border-primary/20 shrink-0">
+                      <BookOpen className="h-6 w-6" />
                     </div>
 
-                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                      <Users className="h-3.5 w-3.5 text-primary" />
-                      <span>{members.length} Santri Terdaftar sebagai Anggota Binaan</span>
-                    </p>
-                  </div>
-                </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-base sm:text-lg font-bold text-foreground">
+                          {halaqoh.nama}
+                        </h4>
+                        <Badge variant="outline" className="font-semibold text-xs rounded-md px-2 py-0.5 border-primary/20 text-primary bg-primary/5">
+                          Kelas {halaqoh.kelas}
+                        </Badge>
+                        <Badge variant="secondary" className="font-semibold text-xs rounded-md px-2 py-0.5 text-primary bg-primary/10">
+                          Program {halaqoh.program === "T" ? "Takhassus" : "Reguler"}
+                        </Badge>
+                      </div>
 
-                <Link href={`/halaqoh/detail/${halaqoh.id}`} className="w-full sm:w-auto shrink-0">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full sm:w-auto justify-center gap-1.5 text-xs font-semibold text-foreground hover:bg-accent border-border/60"
-                  >
-                    <span>{t("guru:detail.viewHalaqohDetail")}</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-primary" />
-                  </Button>
-                </Link>
-              </div>
-            ) : (
-              <div className="p-6 sm:p-8 rounded-xl bg-muted/20 border border-dashed border-border/60 text-center space-y-2">
-                <BookOpen className="h-8 w-8 text-muted-foreground/60 mx-auto" />
-                <p className="text-sm font-semibold text-foreground">
-                  Belum Memiliki Kelompok Halaqoh
-                </p>
-                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  {t("guru:detail.noHalaqoh")} Anda dapat meng-assign ustadz ini ke kelompok halaqoh pada menu Manajemen Halaqoh.
-                </p>
-              </div>
-            )}
-          </div>
-        </Card>
+                      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5 text-primary" />
+                        <span>{members.length} Santri Terdaftar sebagai Anggota Binaan</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <Link href={`/halaqoh/detail/${halaqoh.id}`} className="w-full sm:w-auto shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full sm:w-auto justify-center gap-1.5 text-xs font-semibold text-foreground hover:bg-accent border-border/60"
+                    >
+                      <span>{t("guru:detail.viewHalaqohDetail")}</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-primary" />
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                <div className="p-6 sm:p-8 rounded-xl bg-muted/20 border border-dashed border-border/60 text-center space-y-2">
+                  <BookOpen className="h-8 w-8 text-muted-foreground/60 mx-auto" />
+                  <p className="text-sm font-semibold text-foreground">
+                    Belum Memiliki Kelompok Halaqoh
+                  </p>
+                  <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                    {t("guru:detail.noHalaqoh")} Anda dapat meng-assign ustadz ini ke kelompok halaqoh pada menu Manajemen Halaqoh.
+                  </p>
+                </div>
+              )}
+            </div>
+          </Card>
+        )}
       </div>
 
       {/* In-place Guru Edit Dialog */}

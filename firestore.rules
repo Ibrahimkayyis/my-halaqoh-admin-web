@@ -1,122 +1,477 @@
 rules_version = '2';
 
+// ============================================================================
+// MyHalaqoh — Cloud Firestore Security Rules (Hardened Production Rules)
+// ============================================================================
+// Assumed Data Model (16 Top-Level Collections + 1 Subcollection):
+//   /public_metadata/{docId}          - Public landing stats (public read, admin write)
+//   /users/{userId}                   - Account metadata, role, linkedDocId, FCM & session
+//   /users/{userId}/devices/{devId}   - Per-device session & FCM tokens
+//   /guru/{guruId}                    - Teacher profiles (isBadal flag for Guru Badal)
+//   /santri/{santriId}                - Student profiles & waliSantri contact
+//   /halaqoh/{halaqohId}              - Halaqoh group assignments
+//   /kelas/{kelasId}                  - Class master data
+//   /program/{programId}              - Program master data (Takhassus / Reguler)
+//   /targetHafalan/{targetId}         - Curriculum memorization targets
+//   /penguji_sertifikasi/{pengujiId}  - Authorized tahfidz examiners
+//   /santriExtraTarget/{santriId}     - Additional target Juz per santri
+//   /absensi/{documentId}             - Attendance records (supports Guru Badal)
+//   /hafalan_santri/{documentId}      - Memorization records (supports Guru Badal)
+//   /sertifikasi_tahfidz/{documentId} - Tahfidz certification requests & grading
+//   /feedback/{feedbackId}            - User feedback & bug reports
+//   /mail/{mailId}                    - Trigger Email extension queue (locked recipient)
+//   /activity_log/{logId}             - Immutable append-only audit trail
+// ============================================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Function to check if user is logged in
+    // ── Auth & RBAC Helpers ──────────────────────────────────────────────────
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Function to check if user is an admin
-    function isAdmin() {
-      return isAuthenticated() && 
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // Function to check if user is a super admin.
-    // Super Admin memiliki akses penuh (read + write + delete) ke SEMUA data.
-    function isSuperAdmin() {
+    function userDocExists() {
       return isAuthenticated() &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    // Function to check if user is admin OR super_admin
+    function isActiveUser() {
+      return userDocExists();
+    }
+
+    function isOwner(userId) {
+      return isActiveUser() && request.auth.uid == userId;
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function userRole() {
+      return userDocExists() ? userData().role : null;
+    }
+
+    function isSuperAdmin() {
+      return userRole() == 'super_admin';
+    }
+
+    function isAdmin() {
+      return userRole() == 'admin';
+    }
+
     function isAdminOrSuperAdmin() {
       return isAdmin() || isSuperAdmin();
     }
 
-    // ── Super Admin: akses penuh ke semua dokumen ─────────────────────────
-    // Aturan ini match sebelum aturan spesifik di bawah — super_admin
-    // diizinkan read+write di seluruh database tanpa pengecualian.
-    match /{document=**} {
-      allow read, write: if isSuperAdmin();
+    function isGuru() {
+      return userRole() == 'guru';
     }
 
-    // ── Default: authenticated users bisa read semua data ────────────────
-    // Only Admin can write/modify the data (selain super_admin di atas).
-    match /{document=**} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+    function isNonBadalGuru() {
+      return isGuru() && userData().get('isBadal', false) == false;
     }
 
-    // ── Activity Log ─────────────────────────────────────────────────────
-    match /activity_log/{logId} {
-      allow create: if isAuthenticated();
-      allow read, update, delete: if isSuperAdmin();
+    function isSantri() {
+      return userRole() == 'santri';
     }
 
-    // Guru Profile: allow guru to update their own document
-    match /guru/{guruId} {
-      allow read: if isAuthenticated();
-      allow update: if isAuthenticated() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.linkedDocId == guruId;
-      allow create, delete: if isAdmin();
+    function isLinkedOwner(docId) {
+      return userDocExists() && userData().get('linkedDocId', '') == docId;
     }
 
-    // Santri Profile: allow santri (wali santri) to update their own document
-    match /santri/{santriId} {
-      allow read: if isAuthenticated();
-      allow update: if isAuthenticated() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.linkedDocId == santriId;
-      allow create, delete: if isAdmin();
+    // ── General Validation Helpers ───────────────────────────────────────────
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
     }
 
-    // Exception: Users can read their own metadata.
-    match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId || isAdminOrSuperAdmin();
-      allow write: if isAdminOrSuperAdmin();
-      // Allow authenticated user to update their own FCM token and active session fields
-      allow update: if request.auth != null
-        && request.auth.uid == userId
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['fcmToken', 'fcmTokenUpdatedAt', 'activeSessionId', 'activeDeviceId', 'activeDeviceName', 'lastLoginAt']);
-
-      // Subcollection for multi-device management
-      match /devices/{deviceId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId || isAdminOrSuperAdmin();
-      }
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
     }
 
-    // Absensi: allow authenticated Gurus to write attendance
-    match /absensi/{documentId} {
-      allow read, write: if isAuthenticated();
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
     }
 
-    // Hafalan Santri: allow authenticated Gurus to write hafalan
-    match /hafalan_santri/{documentId} {
-      allow read, write: if isAuthenticated();
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
     }
 
-    // Santri Extra Target: allow authenticated Gurus to add/update extra juz targets.
-    match /santriExtraTarget/{santriId} {
-      allow read, write: if isAuthenticated();
+    function isValidStorageUrl(data, field) {
+      return !(field in data) || data[field] == null || data[field] == '' ||
+        (data[field] is string
+          && data[field].size() <= 1024
+          && data[field].matches('^https://firebasestorage\\.googleapis\\.com/v0/b/my-halaqoh\\.firebasestorage\\.app/o/.*'));
     }
 
-    // Sertifikasi Tahfidz: allow authenticated users to read and write
-    match /sertifikasi_tahfidz/{documentId} {
-      allow read, write: if isAuthenticated();
+    // Ensures server-only fields cannot be forged when absent nor erased/modified
+    // once written by a Cloud Function. Requires clients to use merge: true on updates.
+    function preservesServerField(field) {
+      return !(field in resource.data)
+        ? !(field in request.resource.data)
+        : (field in request.resource.data && request.resource.data[field] == resource.data[field]);
     }
 
-    // Feedback & Bug Reports: allow authenticated users to submit feedback
-    match /feedback/{feedbackId} {
-      allow create: if isAuthenticated();
-      allow read: if isAuthenticated() && (
-        resource.data.userId == request.auth.uid || isAdminOrSuperAdmin()
-      );
-      allow update, delete: if isAdminOrSuperAdmin();
+    // ── Domain Validators ────────────────────────────────────────────────────
+    function isValidDeviceSession(data) {
+      return data.keys().hasOnly([
+          'deviceId', 'deviceName', 'platform', 'sessionId',
+          'fcmToken', 'loginAt', 'lastActiveAt', 'isTerminated', 'terminatedBy'
+        ])
+        && isOptionalString(data, 'deviceId', 128)
+        && isOptionalString(data, 'deviceName', 150)
+        && isOptionalString(data, 'platform', 50)
+        && isOptionalString(data, 'sessionId', 128)
+        && isOptionalString(data, 'fcmToken', 512)
+        && isOptionalTimestamp(data, 'loginAt')
+        && isOptionalTimestamp(data, 'lastActiveAt')
+        && isOptionalBool(data, 'isTerminated')
+        && isOptionalString(data, 'terminatedBy', 150);
     }
 
-    // Mail queue for Firebase Extension 'Trigger Email from Firestore'
-    match /mail/{mailId} {
-      allow create: if isAuthenticated();
-      allow read, update, delete: if isAdminOrSuperAdmin();
+    function isValidOwnerUserUpdate(data) {
+      return isOptionalString(data, 'fcmToken', 512)
+        && isOptionalTimestamp(data, 'fcmTokenUpdatedAt')
+        && isOptionalString(data, 'activeSessionId', 128)
+        && isOptionalString(data, 'activeDeviceId', 128)
+        && isOptionalString(data, 'activeDeviceName', 150)
+        && isOptionalTimestamp(data, 'lastLoginAt');
     }
 
-    // ── Public Metadata (e.g. Landing Page Stats) ─────────────────────────
+    function isValidGuruSelfUpdate(data) {
+      return isNonEmptyString(data.nama, 150)
+        && isOptionalString(data, 'phone', 30)
+        && isOptionalString(data, 'email', 150)
+        && isValidStorageUrl(data, 'profilePicture')
+        && isOptionalTimestamp(data, 'updatedAt')
+        && data.get('isBadal', false) == false;
+    }
+
+    function isValidSantriSelfUpdate(data) {
+      return isNonEmptyString(data.nama, 150)
+        && isValidStorageUrl(data, 'profilePicture')
+        && isOptionalTimestamp(data, 'updatedAt')
+        && (!('waliSantri' in data) || data.waliSantri == null ||
+            (data.waliSantri is map
+              && data.waliSantri.keys().hasOnly(['nama', 'phone', 'email', 'hubungan'])
+              && isOptionalString(data.waliSantri, 'nama', 150)
+              && isOptionalString(data.waliSantri, 'phone', 30)
+              && isOptionalString(data.waliSantri, 'email', 150)
+              && isOptionalString(data.waliSantri, 'hubungan', 50)));
+    }
+
+    function isValidAbsensi(data) {
+      return data.keys().hasOnly([
+          'halaqohId', 'guruId', 'tanggal', 'sesi', 'records',
+          'isSynced', 'isBadal', 'badalGuruId', 'badalGuruNama',
+          'createdAt', 'updatedAt', 'notifiedAt'
+        ])
+        && isNonEmptyString(data.halaqohId, 128)
+        && isNonEmptyString(data.guruId, 128)
+        && data.tanggal is timestamp
+        && isNonEmptyString(data.sesi, 50)
+        && data.records is list && data.records.size() <= 100
+        && isOptionalBool(data, 'isSynced')
+        && isOptionalBool(data, 'isBadal')
+        && isOptionalString(data, 'badalGuruId', 128)
+        && isOptionalString(data, 'badalGuruNama', 150)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHafalan(data) {
+      return data.keys().hasOnly([
+          'santriId', 'guruId', 'halaqohId', 'tanggalSetoran', 'jenis',
+          'surahId', 'surahName', 'ayatMulai', 'ayatSelesai', 'juz',
+          'nilaiKelancaran', 'nilaiTajwid', 'createdAt', 'isSynced',
+          'isBadal', 'badalGuruId', 'badalGuruNama', 'notifiedAt'
+        ])
+        && isNonEmptyString(data.santriId, 128)
+        && isNonEmptyString(data.guruId, 128)
+        && isNonEmptyString(data.halaqohId, 128)
+        && data.tanggalSetoran is timestamp
+        && isNonEmptyString(data.jenis, 50)
+        && data.surahId is int && data.surahId >= 1 && data.surahId <= 114
+        && isNonEmptyString(data.surahName, 100)
+        && data.ayatMulai is int && data.ayatMulai >= 1
+        && data.ayatSelesai is int && data.ayatSelesai >= data.ayatMulai
+        && data.juz is int && data.juz >= 1 && data.juz <= 30
+        && data.nilaiKelancaran is int && data.nilaiKelancaran >= 0 && data.nilaiKelancaran <= 100
+        && data.nilaiTajwid is int && data.nilaiTajwid >= 0 && data.nilaiTajwid <= 100
+        && data.createdAt is timestamp
+        && isOptionalBool(data, 'isSynced')
+        && isOptionalBool(data, 'isBadal')
+        && isOptionalString(data, 'badalGuruId', 128)
+        && isOptionalString(data, 'badalGuruNama', 150);
+    }
+
+    function isValidSantriExtraTarget(data, santriId) {
+      return data.keys().hasOnly(['santriId', 'extraJuz', 'updatedAt'])
+        && data.santriId == santriId
+        && data.extraJuz is list && data.extraJuz.size() <= 30
+        && isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidSertifikasi(data) {
+      return data.keys().hasOnly([
+          'santriId', 'santriNama', 'nis', 'kelas', 'program', 'profilePicture',
+          'halaqohId', 'halaqohNama', 'guruId', 'guruNama', 'juz', 'catatanGuru',
+          'status', 'tanggalUjian', 'sesiUjian', 'pengujiId', 'pengujiNama',
+          'catatanAdmin', 'alasanPenolakan', 'nilai', 'predikat', 'catatanPenguji',
+          'createdAt', 'updatedAt', 'completedAt',
+          'scheduledNotifiedAt', 'rejectedNotifiedAt', 'gradedNotifiedAt'
+        ])
+        && isNonEmptyString(data.santriId, 128)
+        && isNonEmptyString(data.santriNama, 150)
+        && isOptionalString(data, 'nis', 50)
+        && isOptionalString(data, 'kelas', 50)
+        && isOptionalString(data, 'program', 20)
+        && isOptionalString(data, 'profilePicture', 1024)
+        && isOptionalString(data, 'halaqohId', 128)
+        && isOptionalString(data, 'halaqohNama', 150)
+        && isOptionalString(data, 'guruId', 128)
+        && isOptionalString(data, 'guruNama', 150)
+        && data.juz is int && data.juz >= 1 && data.juz <= 30
+        && isOptionalString(data, 'catatanGuru', 1000)
+        && data.status in ['pending', 'scheduled', 'rejected', 'passed', 'failed']
+        && isOptionalTimestamp(data, 'tanggalUjian')
+        && isOptionalString(data, 'sesiUjian', 100)
+        && isOptionalString(data, 'pengujiId', 128)
+        && isOptionalString(data, 'pengujiNama', 150)
+        && isOptionalString(data, 'catatanAdmin', 1000)
+        && isOptionalString(data, 'alasanPenolakan', 1000)
+        && (!('nilai' in data) || data.nilai == null ||
+            (data.nilai is int && data.nilai >= 0 && data.nilai <= 100))
+        && isOptionalString(data, 'predikat', 100)
+        && isOptionalString(data, 'catatanPenguji', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isOptionalTimestamp(data, 'completedAt');
+    }
+
+    function isValidSertifikasiGuruCreate(data) {
+      return isValidSertifikasi(data)
+        && data.status == 'pending'
+        && data.guruId == userData().get('linkedDocId', '')
+        && (!('nilai' in data) || data.nilai == null)
+        && (!('predikat' in data) || data.predikat == null)
+        && (!('pengujiId' in data) || data.pengujiId == null)
+        && (!('pengujiNama' in data) || data.pengujiNama == null)
+        && (!('tanggalUjian' in data) || data.tanggalUjian == null)
+        && (!('sesiUjian' in data) || data.sesiUjian == null)
+        && (!('catatanAdmin' in data) || data.catatanAdmin == null)
+        && (!('alasanPenolakan' in data) || data.alasanPenolakan == null)
+        && (!('catatanPenguji' in data) || data.catatanPenguji == null)
+        && (!('completedAt' in data) || data.completedAt == null);
+    }
+
+    function isValidFeedbackCreate(data) {
+      return data.keys().hasOnly([
+          'userId', 'userName', 'userRole', 'userIdentifier',
+          'category', 'title', 'description', 'attachmentUrls',
+          'appVersion', 'deviceModel', 'osVersion', 'status',
+          'adminResponse', 'resolvedAt', 'resolvedBy',
+          'resolvedNotifiedAt', 'createdAt'
+        ])
+        && data.userId == request.auth.uid
+        && isNonEmptyString(data.userName, 150)
+        && userDocExists() && data.userRole is string && data.userRole == userRole()
+        && isOptionalString(data, 'userIdentifier', 50)
+        && data.category in ['bug', 'saran', 'pertanyaan', 'lainnya']
+        && isNonEmptyString(data.title, 200)
+        && isNonEmptyString(data.description, 3000)
+        && data.attachmentUrls is list && data.attachmentUrls.size() <= 5
+        && isOptionalString(data, 'appVersion', 50)
+        && isOptionalString(data, 'deviceModel', 150)
+        && isOptionalString(data, 'osVersion', 100)
+        && data.status == 'open'
+        && (!('adminResponse' in data) || data.adminResponse == null)
+        && (!('resolvedAt' in data) || data.resolvedAt == null)
+        && (!('resolvedBy' in data) || data.resolvedBy == null)
+        && (!('resolvedNotifiedAt' in data) || data.resolvedNotifiedAt == null)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLogCreate(data) {
+      return data.keys().hasOnly([
+          'userId', 'userRole', 'userName', 'action', 'module',
+          'entityId', 'entityName', 'description', 'metadata', 'createdAt'
+        ])
+        && data.userId == request.auth.uid
+        && userDocExists() && data.userRole is string && data.userRole == userRole()
+        && isNonEmptyString(data.userName, 150)
+        && isNonEmptyString(data.action, 50)
+        && isNonEmptyString(data.module, 50)
+        && isOptionalString(data, 'entityId', 128)
+        && isOptionalString(data, 'entityName', 200)
+        && isNonEmptyString(data.description, 1000)
+        && (!('metadata' in data) || data.metadata == null || data.metadata is map)
+        && data.createdAt is timestamp;
+    }
+
+    // ── 1. Public Metadata (Landing Page Stats) ──────────────────────────────
     match /public_metadata/{docId} {
       allow read: if true;
       allow write: if isAdminOrSuperAdmin();
+    }
+
+    // ── 2. Users & Multi-Device Sessions ─────────────────────────────────────
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdminOrSuperAdmin();
+
+      // Account creation & deletion handled via Cloud Functions (Admin SDK) or Super Admin
+      allow create, delete: if isSuperAdmin();
+
+      // Super Admin: full update
+      // Admin: update guru/santri metadata only (no role/linkedDocId/session tampering)
+      // Owner: update own FCM token & active session metadata only (validated)
+      allow update: if isSuperAdmin()
+        || (isAdmin()
+            && resource.data.role in ['guru', 'santri']
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['displayName', 'programType', 'isBadal', 'updatedAt']))
+        || (isOwner(userId)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly([
+                   'fcmToken', 'fcmTokenUpdatedAt',
+                   'activeSessionId', 'activeDeviceId', 'activeDeviceName', 'lastLoginAt'
+                 ])
+            && isValidOwnerUserUpdate(request.resource.data));
+
+      match /devices/{deviceId} {
+        allow read: if isOwner(userId) || isAdminOrSuperAdmin();
+        allow create, update: if (isOwner(userId) || isSuperAdmin())
+          && isValidDeviceSession(request.resource.data);
+        allow delete: if isOwner(userId) || isSuperAdmin();
+      }
+    }
+
+    // ── 3. Profiles: Guru & Santri ───────────────────────────────────────────
+    match /guru/{guruId} {
+      allow read: if isActiveUser();
+      allow create, delete: if isAdminOrSuperAdmin();
+      allow update: if isAdminOrSuperAdmin()
+        || (isNonBadalGuru()
+            && isLinkedOwner(guruId)
+            && resource.data.get('isBadal', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['nama', 'phone', 'email', 'profilePicture', 'updatedAt', 'isBadal'])
+            && isValidGuruSelfUpdate(request.resource.data));
+    }
+
+    match /santri/{santriId} {
+      allow read: if isActiveUser();
+      allow create, delete: if isAdminOrSuperAdmin();
+      allow update: if isAdminOrSuperAdmin()
+        || (isSantri()
+            && isLinkedOwner(santriId)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['nama', 'profilePicture', 'waliSantri', 'updatedAt'])
+            && isValidSantriSelfUpdate(request.resource.data));
+    }
+
+    // ── 4. Master Data Collections ───────────────────────────────────────────
+    match /halaqoh/{halaqohId} {
+      allow read: if isActiveUser();
+      allow write: if isAdminOrSuperAdmin();
+    }
+
+    match /kelas/{kelasId} {
+      allow read: if isActiveUser();
+      allow write: if isAdminOrSuperAdmin();
+    }
+
+    match /program/{programId} {
+      allow read: if isActiveUser();
+      allow write: if isAdminOrSuperAdmin();
+    }
+
+    match /targetHafalan/{targetId} {
+      allow read: if isActiveUser();
+      allow write: if isAdminOrSuperAdmin();
+    }
+
+    match /penguji_sertifikasi/{pengujiId} {
+      allow read: if isActiveUser();
+      allow write: if isAdminOrSuperAdmin();
+    }
+
+    // ── 5. Academic Operational Collections (Guru Asli, Guru Badal, Admin) ───
+    match /absensi/{documentId} {
+      allow read: if isActiveUser();
+      allow create: if (isGuru() || isAdminOrSuperAdmin())
+        && isValidAbsensi(request.resource.data)
+        && !('notifiedAt' in request.resource.data);
+      allow update: if (isGuru() || isAdminOrSuperAdmin())
+        && isValidAbsensi(request.resource.data)
+        && preservesServerField('notifiedAt');
+      allow delete: if isGuru() || isAdminOrSuperAdmin();
+    }
+
+    match /hafalan_santri/{documentId} {
+      allow read: if isActiveUser();
+      allow create: if (isGuru() || isAdminOrSuperAdmin())
+        && isValidHafalan(request.resource.data)
+        && !('notifiedAt' in request.resource.data);
+      allow update: if (isGuru() || isAdminOrSuperAdmin())
+        && isValidHafalan(request.resource.data)
+        && preservesServerField('notifiedAt');
+      allow delete: if isGuru() || isAdminOrSuperAdmin();
+    }
+
+    match /santriExtraTarget/{santriId} {
+      allow read: if isActiveUser();
+      allow create, update: if (isGuru() || isAdminOrSuperAdmin())
+        && isValidSantriExtraTarget(request.resource.data, santriId);
+      allow delete: if isAdminOrSuperAdmin();
+    }
+
+    match /sertifikasi_tahfidz/{documentId} {
+      allow read: if isActiveUser();
+      allow create: if (
+          (isAdminOrSuperAdmin() && isValidSertifikasi(request.resource.data))
+          || (isNonBadalGuru() && isValidSertifikasiGuruCreate(request.resource.data))
+        )
+        && !request.resource.data.keys().hasAny([
+             'scheduledNotifiedAt', 'rejectedNotifiedAt', 'gradedNotifiedAt'
+           ]);
+      allow update: if isAdminOrSuperAdmin()
+        && isValidSertifikasi(request.resource.data)
+        && preservesServerField('scheduledNotifiedAt')
+        && preservesServerField('rejectedNotifiedAt')
+        && preservesServerField('gradedNotifiedAt');
+      allow delete: if isAdminOrSuperAdmin();
+    }
+
+    // ── 6. Feedback, Mail Queue & Audit Trail ────────────────────────────────
+    match /feedback/{feedbackId} {
+      allow read: if isActiveUser() && (
+        resource.data.userId == request.auth.uid || isAdminOrSuperAdmin()
+      );
+      allow create: if isActiveUser() && isValidFeedbackCreate(request.resource.data);
+      allow update: if isAdminOrSuperAdmin()
+        && request.resource.data.userId == resource.data.userId
+        && preservesServerField('resolvedNotifiedAt');
+      allow delete: if isAdminOrSuperAdmin();
+    }
+
+    match /mail/{mailId} {
+      // Written exclusively by sendFeedbackEmail Cloud Function (Admin SDK)
+      allow create: if false;
+      allow read, update, delete: if isAdminOrSuperAdmin();
+    }
+
+    match /activity_log/{logId} {
+      allow create: if isActiveUser() && isValidActivityLogCreate(request.resource.data);
+      allow read, delete: if isSuperAdmin();
+      allow update: if false; // Audit trail is immutable
+    }
+
+    // ── 7. Explicit Default Deny Fallback ────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

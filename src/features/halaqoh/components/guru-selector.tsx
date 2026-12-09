@@ -48,7 +48,10 @@ export function GuruSelector({
   );
 
   const availableGuru = useMemo(
-    () => guruList.filter((g) => !assignedGuruIds.has(g.id) || g.id === value),
+    () =>
+      guruList.filter(
+        (g) => (!assignedGuruIds.has(g.id) || g.id === value) && !g.isBadal
+      ),
     [guruList, assignedGuruIds, value]
   );
 

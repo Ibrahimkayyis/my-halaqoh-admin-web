@@ -57,12 +57,19 @@ interface ProgramKehadiranSectionProps {
 
 const STATUS_COLORS = {
   active: "hsl(152, 69%, 41%)",     // Emerald
+  badal: "#115D69",                 // Primary brand (Deep Teal)
   inactive: "hsl(0, 72%, 51%)",     // Red
   noHalaqoh: "hsl(215, 16%, 47%)",  // Muted gray
 };
 
 /** Colored status text matching reference design with Red for Inactive */
-function StatusText({ status }: { status: GuruSessionAttendance["status"] }) {
+function StatusText({
+  status,
+  badalInfo,
+}: {
+  status: GuruSessionAttendance["status"];
+  badalInfo?: GuruSessionAttendance["badalInfo"];
+}) {
   const { t } = useTranslation("kehadiranGuru");
 
   switch (status) {
@@ -72,6 +79,20 @@ function StatusText({ status }: { status: GuruSessionAttendance["status"] }) {
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           {t("status.active")}
         </span>
+      );
+    case "badal":
+      return (
+        <div className="flex flex-col gap-0.5">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            Dibadalkan
+          </span>
+          {badalInfo?.badalGuruNama && (
+            <span className="text-[10px] text-muted-foreground truncate max-w-[140px]">
+              oleh {badalInfo.badalGuruNama}
+            </span>
+          )}
+        </div>
       );
     case "inactive":
       return (
@@ -100,6 +121,13 @@ function StatusBadge({ status }: { status: GuruSessionAttendance["status"] }) {
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
           {t("status.active")}
+        </span>
+      );
+    case "badal":
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+          Dibadalkan
         </span>
       );
     case "inactive":
@@ -175,8 +203,19 @@ export function ProgramKehadiranSection({ programType, titleKey }: ProgramKehadi
     if (!summary) return [];
     const data = [
       { name: t("charts.activeGuru"), value: summary.activeCount, color: STATUS_COLORS.active },
-      { name: t("charts.inactiveGuru"), value: summary.inactiveCount, color: STATUS_COLORS.inactive },
     ];
+    if (summary.badalCount > 0) {
+      data.push({
+        name: "Dibadalkan",
+        value: summary.badalCount,
+        color: STATUS_COLORS.badal,
+      });
+    }
+    data.push({
+      name: t("charts.inactiveGuru"),
+      value: summary.inactiveCount,
+      color: STATUS_COLORS.inactive,
+    });
     if (summary.noHalaqohCount > 0) {
       data.push({
         name: t("charts.noHalaqohGuru"),
@@ -319,12 +358,19 @@ export function ProgramKehadiranSection({ programType, titleKey }: ProgramKehadi
 
           {/* Stat Badges Grid */}
           {summary && (
-            <div className="grid grid-cols-3 gap-2 sm:gap-2.5 pt-3 border-t border-border/40">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 pt-3 border-t border-border/40">
               <div className="flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 min-w-0">
                 <span className="text-[10px] sm:text-xs font-semibold truncate text-center w-full" title={t("status.active")}>
                   {t("status.active")}
                 </span>
                 <span className="text-base sm:text-xl font-extrabold mt-0.5">{summary.activeCount}</span>
+              </div>
+
+              <div className="flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-primary/10 border border-primary/20 text-primary min-w-0">
+                <span className="text-[10px] sm:text-xs font-semibold truncate text-center w-full" title="Dibadalkan">
+                  Dibadalkan
+                </span>
+                <span className="text-base sm:text-xl font-extrabold mt-0.5">{summary.badalCount}</span>
               </div>
 
               <div className="flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 min-w-0">
@@ -369,6 +415,7 @@ export function ProgramKehadiranSection({ programType, titleKey }: ProgramKehadi
               <SelectContent className="rounded-xl border-border/60 shadow-lg p-1 bg-card">
                 <SelectItem value="all" className="text-xs sm:text-[11px] font-medium rounded-lg py-1.5 px-2.5 focus:bg-primary/10 focus:text-primary cursor-pointer">{t("filters.allStatus")}</SelectItem>
                 <SelectItem value="active" className="text-xs sm:text-[11px] font-medium rounded-lg py-1.5 px-2.5 focus:bg-primary/10 focus:text-primary cursor-pointer">{t("status.active")}</SelectItem>
+                <SelectItem value="badal" className="text-xs sm:text-[11px] font-medium rounded-lg py-1.5 px-2.5 focus:bg-primary/10 focus:text-primary cursor-pointer">Dibadalkan</SelectItem>
                 <SelectItem value="inactive" className="text-xs sm:text-[11px] font-medium rounded-lg py-1.5 px-2.5 focus:bg-primary/10 focus:text-primary cursor-pointer">{t("status.inactive")}</SelectItem>
                 <SelectItem value="no-halaqoh" className="text-xs sm:text-[11px] font-medium rounded-lg py-1.5 px-2.5 focus:bg-primary/10 focus:text-primary cursor-pointer">{t("status.noHalaqoh")}</SelectItem>
               </SelectContent>
@@ -486,7 +533,7 @@ export function ProgramKehadiranSection({ programType, titleKey }: ProgramKehadi
 
                     {/* 5. Status Column (Desktop only, mobile has it on card header) */}
                     <TableCell className="hidden md:table-cell text-xs py-3.5">
-                      <StatusText status={guru.status} />
+                      <StatusText status={guru.status} badalInfo={guru.badalInfo} />
                     </TableCell>
 
                     {/* 6. Last Activity */}

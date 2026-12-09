@@ -5,12 +5,20 @@ import { signInWithIdentifier, signOutUser, mapFirebaseAuthError } from "@/lib/f
 import { getUserDoc } from "@/lib/firestore/queries/user.queries";
 import { useAuthStore } from "@/stores/auth.store";
 
-export async function login(identifier: string, password: string): Promise<void> {
+export async function login(
+  identifier: string,
+  password: string,
+  rememberMe = false
+): Promise<void> {
   const store = useAuthStore.getState();
   store.setLoading();
 
   try {
-    const firebaseUser = await signInWithIdentifier(identifier, password);
+    const firebaseUser = await signInWithIdentifier(
+      identifier,
+      password,
+      rememberMe
+    );
     const userDoc = await getUserDoc(firebaseUser.uid);
 
     if (!userDoc) {
@@ -19,7 +27,7 @@ export async function login(identifier: string, password: string): Promise<void>
       return;
     }
 
-    if (userDoc.role !== "admin") {
+    if (userDoc.role !== "admin" && userDoc.role !== "super_admin") {
       await signOutUser();
       store.setError("Akun ini tidak memiliki akses ke Web Admin.");
       return;
@@ -28,7 +36,9 @@ export async function login(identifier: string, password: string): Promise<void>
     store.setAuthenticated(userDoc);
   } catch (error) {
     const message =
-      error instanceof FirebaseError ? mapFirebaseAuthError(error.code) : "Terjadi kesalahan saat login";
+      error instanceof FirebaseError
+        ? mapFirebaseAuthError(error.code)
+        : "Terjadi kesalahan saat login";
     store.setError(message);
   }
 }

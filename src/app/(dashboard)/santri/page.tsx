@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { isValidAuthUid } from "@/lib/utils/auth-uid";
 import { PageContainer } from "@/components/layout/page-container";
 import { SantriFilterBar } from "@/features/santri/components/santri-filter-bar";
 import { SantriTable } from "@/features/santri/components/santri-table";
@@ -77,7 +79,10 @@ export default function SantriPage() {
   };
 
   const handleResetPassword = (santri: Santri) => {
-    if (!santri.authUid) return;
+    if (!isValidAuthUid(santri.authUid)) {
+      toast.error("Akun Autentikasi santri belum aktif atau tidak valid.");
+      return;
+    }
     if (confirm(`Apakah Anda yakin ingin mereset password untuk santri ${santri.nama}? Password akan dikembalikan ke default: "generasi554"`)) {
       resetPasswordMutation.mutate(santri.authUid);
     }

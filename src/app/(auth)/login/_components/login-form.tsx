@@ -8,7 +8,11 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Eye, EyeOff } from "lucide-react";
 
-import { loginSchema, type LoginFormValues } from "@/features/auth/schemas/login.schema";
+import {
+  loginSchema,
+  type LoginFormInput,
+  type LoginFormValues,
+} from "@/features/auth/schemas/login.schema";
 import { login } from "@/features/auth/actions/auth.actions";
 import { useAuthStore } from "@/stores/auth.store";
 import { Button } from "@/components/ui/button";
@@ -22,14 +26,14 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const errorMessage = useAuthStore((s) => s.errorMessage);
 
-  const { control, handleSubmit } = useForm<LoginFormValues>({
+  const { control, handleSubmit } = useForm<LoginFormInput, unknown, LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { identifier: "", password: "" },
+    defaultValues: { identifier: "", password: "", rememberMe: false },
   });
 
   async function onSubmit(values: LoginFormValues) {
     setIsSubmitting(true);
-    await login(values.identifier, values.password);
+    await login(values.identifier, values.password, values.rememberMe);
     setIsSubmitting(false);
 
     const status = useAuthStore.getState().status;
@@ -106,6 +110,35 @@ export function LoginForm() {
                 </div>
                 {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
               </Field>
+            )}
+          />
+          <Controller
+            name="rememberMe"
+            control={control}
+            render={({ field }) => (
+              <div className="flex items-start gap-2.5 pt-0.5">
+                <input
+                  id="login-remember-me"
+                  type="checkbox"
+                  checked={Boolean(field.value)}
+                  onChange={(e) => field.onChange(e.target.checked)}
+                  onBlur={field.onBlur}
+                  name={field.name}
+                  ref={field.ref}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border border-input bg-background accent-[#115D69] dark:accent-[#14B8A6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#115D69]/40 dark:focus-visible:ring-[#14B8A6]/40 cursor-pointer"
+                />
+                <label
+                  htmlFor="login-remember-me"
+                  className="select-none cursor-pointer leading-tight"
+                >
+                  <span className="block text-sm font-medium text-foreground">
+                    {t("login.rememberMe")}
+                  </span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">
+                    {t("login.rememberMeHint")}
+                  </span>
+                </label>
+              </div>
             )}
           />
           {errorMessage && (

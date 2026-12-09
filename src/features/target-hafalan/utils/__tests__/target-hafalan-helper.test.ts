@@ -178,7 +178,7 @@ describe("TargetHafalanHelper Cumulative Calculation", () => {
       return records;
     }
 
-    it("Real Case (Ezar, Class 12 Takhassus Sem 1): Juz 26-30 complete + Juz 25 missing Fussilat 47-54 -> 5.96 / 15 Juz & 39.78%", () => {
+    it("Real Case (Class 12 Takhassus Sem 1): Juz 26-30 complete + Juz 25 missing Al-Jathiyah 1-37 -> 5.84 / 15 Juz & 38.96%", () => {
       const targetModel = {
         id: "12_Takhassus",
         kelas: "12",
@@ -191,10 +191,10 @@ describe("TargetHafalanHelper Cumulative Calculation", () => {
         ...buildFullJuzRecords("ezar", [30, 29, 28, 27, 26]),
       ];
 
-      // Juz 25 without Surah 41 (Fussilat 47-54) -> 238/246 ayat
+      // Juz 25 (whole-surah mapping) without Surah 45 (Al-Jathiyah 1-37) -> 201/238 ayat
       const juz25 = getJuzMeta(25)!;
       juz25.surahs
-        .filter((seg) => seg.surah_id !== 41)
+        .filter((seg) => seg.surah_id !== 45)
         .forEach((seg, idx) => {
           records.push({
             id: `r-ezar-j25-${idx}`,
@@ -217,23 +217,23 @@ describe("TargetHafalanHelper Cumulative Calculation", () => {
       const summary = calculateProgressTowardTarget(targetModel, "12", "T", calc);
 
       expect(summary.juzTarget).toBe(15);
-      expect(summary.juzCompleted).toBeCloseTo(5 + 238 / 246, 4);
-      expect(summary.formattedJuzCompleted).toBe("5.96");
+      expect(summary.juzCompleted).toBeCloseTo(5 + 201 / 238, 4);
+      expect(summary.formattedJuzCompleted).toBe("5.84");
       expect(summary.formattedJuzTarget).toBe("15");
-      expect(summary.formattedPercentage).toBe("39.78");
+      expect(summary.formattedPercentage).toBe("38.96");
       expect(summary.isAchieved).toBe(false);
-      expect(summary.memorizedAyatInTarget).toBe(1964);
-      expect(summary.totalAyatInTarget).toBe(4022);
+      expect(summary.memorizedAyatInTarget).toBe(1927);
+      expect(summary.totalAyatInTarget).toBe(3986);
 
-      // Completing Fussilat 47-54 makes Juz 25 full -> 6 / 15 Juz & 40%
+      // Completing Al-Jathiyah 1-37 makes Juz 25 full -> 6 / 15 Juz & 40%
       records.push({
-        id: "r-ezar-j25-fussilat",
+        id: "r-ezar-j25-jathiyah",
         santriId: "ezar",
         juz: 25,
-        surah: "Fussilat",
-        surahNumber: 41,
-        ayatMulai: 47,
-        ayatSelesai: 54,
+        surah: "Al-Jathiyah",
+        surahNumber: 45,
+        ayatMulai: 1,
+        ayatSelesai: 37,
         jenis: "ziyadah",
         nilai: "A",
         nilaiKelancaran: 90,

@@ -9,6 +9,7 @@ import {
   resetGuruPassword,
 } from "@/lib/firestore/queries/guru.queries";
 import { syncCurrentPublicStats } from "@/lib/firestore/queries/dashboard.queries";
+import { getFirebaseCallableErrorMessage } from "@/lib/utils/auth-uid";
 import { toast } from "sonner";
 import type { Guru } from "../types/guru.types";
 
@@ -35,6 +36,8 @@ export function useCreateGuru() {
       phone?: string | null;
       program: "R" | "T";
       profilePicture?: string | null;
+      isBadal?: boolean;
+      parentGuruId?: string | null;
     }) => createGuru(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: GURU_QUERY_KEY });
@@ -151,7 +154,9 @@ export function useResetPasswordGuru() {
     },
     onError: (error) => {
       console.error("Error resetting guru password:", error);
-      toast.error("Gagal mereset password guru");
+      toast.error(
+        getFirebaseCallableErrorMessage(error, "Gagal mereset password guru")
+      );
     },
   });
 }

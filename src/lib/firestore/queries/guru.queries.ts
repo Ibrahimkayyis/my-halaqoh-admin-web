@@ -64,6 +64,8 @@ export async function createGuru(data: {
   phone?: string | null;
   program: "R" | "T";
   profilePicture?: string | null;
+  isBadal?: boolean;
+  parentGuruId?: string | null;
 }): Promise<string> {
   // NIP Uniqueness Check in Firestore
   const q = query(collection(db, collectionName), where("nip", "==", data.nip), limit(1));
@@ -92,6 +94,7 @@ export async function createGuru(data: {
   });
 
   const uid = result.data.uid;
+  const isBadal = data.isBadal ?? false;
 
   // Cloud Function `createUserAccount` does not create /guru document (server-side limitation),
   // so we write the /guru document directly from client here
@@ -102,9 +105,22 @@ export async function createGuru(data: {
     program: data.program,
     profilePicture: data.profilePicture || null,
     authUid: uid,
+    isBadal,
+    parentGuruId: data.parentGuruId || null,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+
+  // Also sync `isBadal` flag to /users metadata document
+  if (isBadal) {
+    try {
+      await updateDoc(doc(db, "users", uid), {
+        isBadal: true,
+      });
+    } catch (userMetaErr) {
+      console.warn("Could not sync isBadal flag to /users doc:", userMetaErr);
+    }
+  }
 
   return uid;
 }
@@ -207,6 +223,24 @@ export async function updateGuru(
     ...data,
     updatedAt: serverTimestamp(),
   });
+
+  // If isBadal is updated, sync the flag to /users/{authUid} as well
+  if (data.isBadal !== undefined) {
+    try {
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        const authUid = snap.data().authUid;
+        if (authUid) {
+          await updateDoc(doc(db, "users", authUid), {
+            isBadal: data.isBadal,
+            ...(data.program ? { program: data.program } : {}),
+          });
+        }
+      }
+    } catch (err) {
+      console.warn("Could not sync isBadal flag to /users:", err);
+    }
+  }
 }
 
 // ==================== DELETE ====================

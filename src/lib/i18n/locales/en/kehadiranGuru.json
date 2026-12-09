@@ -40,6 +40,7 @@
   },
   "status": {
     "active": "Active",
+    "badal": "Substituted",
     "inactive": "Inactive",
     "noHalaqoh": "No Halaqoh"
   },
@@ -49,5 +50,14 @@
     "siang": "Siang",
     "ashar": "Ashar",
     "maghrib": "Maghrib"
+  },
+  "report": {
+    "generateButton": "Generate PDF Report",
+    "dialogTitle": "Generate Teacher Attendance Report",
+    "dialogDesc": "Export daily attendance recap for all halaqoh teachers per session in PDF format.",
+    "previewTitle": "Teacher Attendance Report Preview",
+    "backToFilter": "Back",
+    "previewPdf": "Preview PDF",
+    "downloadPdf": "Download PDF"
   }
 }

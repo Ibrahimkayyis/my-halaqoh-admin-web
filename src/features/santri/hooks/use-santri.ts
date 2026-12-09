@@ -10,6 +10,7 @@ import {
   promoteAllSantri,
 } from "@/lib/firestore/queries/santri.queries";
 import { syncCurrentPublicStats } from "@/lib/firestore/queries/dashboard.queries";
+import { getFirebaseCallableErrorMessage } from "@/lib/utils/auth-uid";
 import { toast } from "sonner";
 import type { Santri, WaliSantri } from "../types/santri.types";
 import type { Kelas } from "@/features/kelas-program/types/kelas-program.types";
@@ -154,7 +155,9 @@ export function useResetPassword() {
     },
     onError: (error) => {
       console.error("Error resetting password:", error);
-      toast.error("Gagal mereset password");
+      toast.error(
+        getFirebaseCallableErrorMessage(error, "Gagal mereset password santri")
+      );
     },
   });
 }
