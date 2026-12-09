@@ -116,6 +116,7 @@ export function useDeleteSantri() {
     mutationFn: deleteSantri,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SANTRI_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["halaqoh"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard", "counts"] });
       void syncCurrentPublicStats();
       toast.success("Santri berhasil dihapus");
@@ -134,6 +135,7 @@ export function useBulkDeleteSantri() {
     mutationFn: (ids: string[]) => bulkDeleteSantri(ids),
     onSuccess: (_, ids) => {
       queryClient.invalidateQueries({ queryKey: SANTRI_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["halaqoh"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard", "counts"] });
       void syncCurrentPublicStats();
       toast.success(`Berhasil menghapus ${ids.length} data santri`);

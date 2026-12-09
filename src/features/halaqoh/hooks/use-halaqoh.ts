@@ -10,6 +10,7 @@ import {
   type BulkHalaqohItem,
 } from "@/lib/firestore/queries/halaqoh.queries";
 import { syncCurrentPublicStats } from "@/lib/firestore/queries/dashboard.queries";
+import { getFirebaseCallableErrorMessage } from "@/lib/utils/auth-uid";
 
 export const HALAQOH_QUERY_KEY = ["halaqoh"];
 
@@ -88,7 +89,9 @@ export function useUpdateHalaqoh(redirectTo?: string) {
     },
     onError: (error) => {
       console.error("Error updating halaqoh:", error);
-      toast.error("Gagal memperbarui halaqoh");
+      toast.error(
+        getFirebaseCallableErrorMessage(error, "Gagal memperbarui halaqoh")
+      );
     },
   });
 }
@@ -110,7 +113,9 @@ export function useDeleteHalaqoh() {
     },
     onError: (error) => {
       console.error("Error deleting halaqoh:", error);
-      toast.error("Gagal menghapus halaqoh");
+      toast.error(
+        getFirebaseCallableErrorMessage(error, "Gagal menghapus halaqoh")
+      );
     },
   });
 }
