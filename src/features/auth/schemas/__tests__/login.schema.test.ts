@@ -18,7 +18,7 @@ describe("Login Schema Zod Validation", () => {
     }
   });
 
-  it("should pass validation with valid identifier and password", () => {
+  it("should pass validation with valid identifier and password and default rememberMe to false", () => {
     const result = loginSchema.safeParse({
       identifier: "19880501201501",
       password: "adminpassword",
@@ -28,7 +28,20 @@ describe("Login Schema Zod Validation", () => {
       expect(result.data).toEqual({
         identifier: "19880501201501",
         password: "adminpassword",
+        rememberMe: false,
       });
+    }
+  });
+
+  it("should pass validation when rememberMe is explicitly true", () => {
+    const result = loginSchema.safeParse({
+      identifier: "19880501201501",
+      password: "adminpassword",
+      rememberMe: true,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.rememberMe).toBe(true);
     }
   });
 });

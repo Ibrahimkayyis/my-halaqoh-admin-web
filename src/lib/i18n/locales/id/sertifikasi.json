@@ -132,5 +132,14 @@
     "allGuruAddedWarning": "Seluruh ustadz/guru terdaftar sudah ada di dalam dewan penguji.",
     "loadingList": "Memuat dewan penguji...",
     "emptyList": "Belum ada penguji terdaftar."
+  },
+  "report": {
+    "generateButton": "Buat Laporan PDF",
+    "dialogTitle": "Buat Laporan Sertifikasi Tahfidz",
+    "dialogDesc": "Cetak rekapitulasi sertifikasi tahfidz per program dan jenjang (SMP & SMA) dalam format PDF.",
+    "previewTitle": "Pratinjau Laporan Sertifikasi Tahfidz",
+    "backToFilter": "Kembali",
+    "previewPdf": "Pratinjau PDF",
+    "downloadPdf": "Unduh PDF"
   }
 }

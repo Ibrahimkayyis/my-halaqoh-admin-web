@@ -93,3 +93,55 @@ export function calculatePredikat(score: number): string {
   if (score >= 60) return "Maqbul (Cukup)";
   return "Rasib (Kurang)";
 }
+
+// ==================== SERTIFIKASI PDF REPORT ====================
+
+export type SertifikasiReportRangeMode = "monthly" | "weekly" | "custom";
+export type SertifikasiProgramFilter = "all" | "R" | "T";
+export type SertifikasiJenjang = "SMP" | "SMA";
+export type SertifikasiJenjangFilter = "all" | SertifikasiJenjang;
+
+export interface SertifikasiReportSantriRow {
+  santriId: string;
+  santriNama: string;
+  kelas: string;
+  juzList: number[]; // Unique cumulative passed juz up to effectiveEndDate, ordered by curriculum
+  juzFormatted: string; // e.g. "Juz 30, 29, 28, 1, 2"
+  totalJuzCount: number; // e.g. 5
+}
+
+export interface SertifikasiReportJenjangGroup {
+  jenjang: SertifikasiJenjang;
+  jenjangLabel: string; // e.g. "Jenjang SMP (Kelas 7–9)"
+  program: "R" | "T";
+  santriRows: SertifikasiReportSantriRow[];
+  totalSantri: number;
+  totalJuz: number;
+}
+
+export interface SertifikasiProgramReportSection {
+  program: "R" | "T";
+  programLabel: string;
+  jenjangGroups: SertifikasiReportJenjangGroup[];
+  totalJenjang: number;
+  totalSantri: number;
+  totalJuz: number;
+}
+
+export interface SertifikasiReportData {
+  programFilter: SertifikasiProgramFilter;
+  jenjangFilter: SertifikasiJenjangFilter;
+  rangeMode: SertifikasiReportRangeMode;
+  periodLabel: string;
+  startDate: Date;
+  effectiveEndDate: Date;
+  isClampedToToday: boolean;
+  sections: SertifikasiProgramReportSection[];
+  overallSummary: {
+    totalJenjang: number;
+    totalSantri: number;
+    totalJuz: number;
+  };
+  generatedAt: Date;
+}
+

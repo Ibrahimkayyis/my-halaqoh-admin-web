@@ -34,8 +34,8 @@ export function calculateProgramStats(
   absensiRecords: AbsensiRecord[],
   selectedSession: SesiHalaqoh
 ): { summary: ProgramAttendanceSummary; guruList: GuruSessionAttendance[] } {
-  // Filter guru by program
-  const filteredGuru = guruList.filter((g) => g.program === programType);
+  // Filter guru by program and exclude permanent badal teachers from regular halaqoh stats
+  const filteredGuru = guruList.filter((g) => g.program === programType && !g.isBadal);
 
   // Build guru → halaqoh mapping
   const guruHalaqohMap = new Map<string, Halaqoh>();
@@ -61,11 +61,20 @@ export function calculateProgramStats(
   for (const guru of filteredGuru) {
     const halaqoh = guruHalaqohMap.get(guru.id);
     const absensiRecord = sessionAbsensiMap.get(guru.id);
-    const isActive = !!absensiRecord;
+    const isBadalSession = absensiRecord?.isBadal === true;
+    const isActive = !!absensiRecord && !isBadalSession;
 
     let status: GuruSessionAttendance["status"];
+    let badalInfo: GuruSessionAttendance["badalInfo"] = null;
+
     if (!halaqoh) {
       status = "no-halaqoh";
+    } else if (isBadalSession) {
+      status = "badal";
+      badalInfo = {
+        badalGuruId: absensiRecord.badalGuruId || "",
+        badalGuruNama: absensiRecord.badalGuruNama || "Guru Badal",
+      };
     } else if (isActive) {
       status = "active";
     } else {
@@ -83,11 +92,12 @@ export function calculateProgramStats(
       isActive,
       status,
       absensiTime: absensiRecord?.createdAt ?? null,
+      badalInfo,
     });
   }
 
-  // Sort: Active first, then inactive, then no-halaqoh, then by name
-  const statusOrder = { active: 0, inactive: 1, "no-halaqoh": 2 };
+  // Sort: Active first, then badal, then inactive, then no-halaqoh, then by name
+  const statusOrder = { active: 0, badal: 1, inactive: 2, "no-halaqoh": 3 };
   resultList.sort(
     (a, b) =>
       statusOrder[a.status] - statusOrder[b.status] ||
@@ -97,6 +107,7 @@ export function calculateProgramStats(
   const totalGuru = resultList.length;
   const withHalaqoh = resultList.filter((item) => item.status !== "no-halaqoh");
   const activeCount = resultList.filter((item) => item.status === "active").length;
+  const badalCount = resultList.filter((item) => item.status === "badal").length;
   const inactiveCount = resultList.filter((item) => item.status === "inactive").length;
   const noHalaqohCount = resultList.filter((item) => item.status === "no-halaqoh").length;
   const activePercentage =
@@ -109,6 +120,7 @@ export function calculateProgramStats(
     totalGuru,
     totalWithHalaqoh: withHalaqoh.length,
     activeCount,
+    badalCount,
     inactiveCount,
     noHalaqohCount,
     activePercentage,

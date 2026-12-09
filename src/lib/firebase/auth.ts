@@ -2,6 +2,9 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   onAuthStateChanged,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
   type User as FirebaseUser,
 } from "firebase/auth";
 import { auth } from "./config";
@@ -14,9 +17,14 @@ export function identifierToEmail(identifier: string): string {
 
 export async function signInWithIdentifier(
   identifier: string,
-  password: string
+  password: string,
+  rememberMe = false
 ): Promise<FirebaseUser> {
   const email = identifierToEmail(identifier);
+  const persistence = rememberMe
+    ? browserLocalPersistence
+    : browserSessionPersistence;
+  await setPersistence(auth, persistence);
   const credential = await signInWithEmailAndPassword(auth, email, password);
   return credential.user;
 }

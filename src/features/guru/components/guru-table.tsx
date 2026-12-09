@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Pencil, KeyRound, Trash2, Eye } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { isValidAuthUid } from "@/lib/utils/auth-uid";
 import type { Guru } from "../types/guru.types";
 
 interface GuruTableProps {
@@ -128,12 +129,22 @@ export function GuruTable({
                 {/* 2. Nama Guru */}
                 <TableCell className="flex md:table-cell items-center justify-between p-0 md:px-4 md:py-3">
                   <span className="text-xs font-medium text-muted-foreground md:hidden">{t("guru:table.nama")}</span>
-                  <Link
-                    href={`/guru/${guru.id}`}
-                    className="font-semibold text-sm sm:text-base md:text-sm text-foreground hover:text-primary hover:underline transition-colors block truncate max-w-[220px]"
-                  >
-                    {guru.nama}
-                  </Link>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Link
+                      href={`/guru/${guru.id}`}
+                      className="font-semibold text-sm sm:text-base md:text-sm text-foreground hover:text-primary hover:underline transition-colors"
+                    >
+                      {guru.nama}
+                    </Link>
+                    {guru.isBadal && (
+                      <Badge
+                        variant="secondary"
+                        className="text-[10px] px-1.5 py-0 font-semibold bg-primary/10 text-primary border border-primary/20 shrink-0"
+                      >
+                        Badal
+                      </Badge>
+                    )}
+                  </div>
                 </TableCell>
 
                 {/* 3. NIP */}
@@ -147,14 +158,21 @@ export function GuruTable({
                 {/* 4. Program */}
                 <TableCell className="flex md:table-cell items-center justify-between p-0 md:px-4 md:py-3 md:w-[150px]">
                   <span className="text-xs font-medium text-muted-foreground md:hidden">{t("guru:table.program")}</span>
-                  <Badge
-                    variant="secondary"
-                    className="font-semibold text-[11px] sm:text-xs px-2.5 py-0.5 rounded-md text-primary bg-primary/10 border border-primary/20 shadow-none"
-                  >
-                    {guru.program === "R"
-                      ? t("common:labels.programReguler")
-                      : t("common:labels.programTakhassus")}
-                  </Badge>
+                  <div className="flex flex-col gap-0.5 items-end md:items-start">
+                    <Badge
+                      variant="secondary"
+                      className="font-semibold text-[11px] sm:text-xs px-2.5 py-0.5 rounded-md text-primary bg-primary/10 border border-primary/20 shadow-none"
+                    >
+                      {guru.program === "R"
+                        ? t("common:labels.programReguler")
+                        : t("common:labels.programTakhassus")}
+                    </Badge>
+                    {guru.isBadal && (
+                      <span className="text-[10px] font-medium text-muted-foreground">
+                        Guru Badal
+                      </span>
+                    )}
+                  </div>
                 </TableCell>
 
                 {/* 5. Aksi */}
@@ -187,8 +205,12 @@ export function GuruTable({
                       size="icon"
                       className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer disabled:opacity-40"
                       onClick={() => onResetPassword(guru)}
-                      disabled={!guru.authUid}
-                      title={!guru.authUid ? "Akun Auth belum aktif" : "Reset Password"}
+                      disabled={!isValidAuthUid(guru.authUid)}
+                      title={
+                        !isValidAuthUid(guru.authUid)
+                          ? "Akun Auth belum aktif atau tidak valid"
+                          : "Reset Password"
+                      }
                     >
                       <KeyRound className="h-4 w-4" />
                       <span className="sr-only">Reset Password</span>

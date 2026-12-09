@@ -40,6 +40,7 @@
   },
   "status": {
     "active": "Aktif",
+    "badal": "Dibadalkan",
     "inactive": "Tidak Aktif",
     "noHalaqoh": "Tanpa Halaqoh"
   },
@@ -49,5 +50,14 @@
     "siang": "Siang",
     "ashar": "Ashar",
     "maghrib": "Maghrib"
+  },
+  "report": {
+    "generateButton": "Buat Laporan PDF",
+    "dialogTitle": "Buat Laporan Kehadiran Guru",
+    "dialogDesc": "Cetak rekapitulasi kehadiran harian seluruh guru halaqoh per sesi dalam format PDF.",
+    "previewTitle": "Pratinjau Laporan Kehadiran Guru",
+    "backToFilter": "Kembali",
+    "previewPdf": "Pratinjau PDF",
+    "downloadPdf": "Unduh PDF"
   }
 }

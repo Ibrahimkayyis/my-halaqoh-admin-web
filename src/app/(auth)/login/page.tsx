@@ -1,17 +1,30 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Moon, Sun } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Loader2, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "next-themes";
 import { LoginForm } from "./_components/login-form";
 import { LoginBrandingPanel } from "./_components/login-branding-panel";
 import { I18nProvider } from "@/components/providers/i18n-provider";
+import { useAuth } from "@/features/auth/hooks/use-auth";
 
 function LoginContent() {
+  const router = useRouter();
   const { t } = useTranslation("auth");
   const { theme, setTheme } = useTheme();
+  const { status, isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace("/dashboard");
+    }
+  }, [isAuthenticated, router]);
+
+  const isCheckingInitialSession = status === "idle" || isAuthenticated;
 
   return (
     <main className="min-h-screen w-full bg-[#0A3D46] dark:bg-[#07252B] p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-center text-foreground">
@@ -62,9 +75,24 @@ function LoginContent() {
             </span>
           </Link>
 
-          {/* Centered Login Form */}
+          {/* Centered Login Form (or subtle session check / redirect state) */}
           <div className="my-8 sm:my-10 flex-1 flex flex-col justify-center">
-            <LoginForm />
+            {isCheckingInitialSession ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="w-full max-w-sm flex flex-col items-center justify-center gap-3 py-12 text-center"
+              >
+                <Loader2 className="h-6 w-6 animate-spin text-[#115D69] dark:text-[#14B8A6]" />
+                <p className="text-sm font-medium text-muted-foreground">
+                  {isAuthenticated
+                    ? t("login.redirectingDashboard")
+                    : t("login.checkingSession")}
+                </p>
+              </div>
+            ) : (
+              <LoginForm />
+            )}
           </div>
 
           {/* Copyright at Bottom Left */}

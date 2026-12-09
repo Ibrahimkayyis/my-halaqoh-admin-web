@@ -11,6 +11,8 @@ export interface Guru {
   program: "R" | "T";            // "R" = Reguler, "T" = Takhassus
   profilePicture?: string | null; // URL foto (Firebase Storage)
   authUid?: string | null;       // Firebase Auth UID (set oleh Cloud Function)
+  isBadal?: boolean;             // true jika merupakan Guru Badal
+  parentGuruId?: string | null;  // ID dokumen guru asli jika akun badal dibuat dari guru terdaftar
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

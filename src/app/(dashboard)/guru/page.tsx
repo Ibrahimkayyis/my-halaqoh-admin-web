@@ -2,24 +2,25 @@
 
 import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { isValidAuthUid } from "@/lib/utils/auth-uid";
 import { PageContainer } from "@/components/layout/page-container";
 import { GuruFilterBar } from "@/features/guru/components/guru-filter-bar";
 import { GuruTable } from "@/features/guru/components/guru-table";
 import { GuruFormDialog } from "@/features/guru/components/guru-form-dialog";
+import { GuruBadalFormDialog } from "@/features/guru/components/guru-badal-form-dialog";
+import { GuruBadalAssignDialog } from "@/features/guru/components/guru-badal-assign-dialog";
 import { GuruBulkDialog } from "@/features/guru/components/guru-bulk-dialog";
 import { GuruDeleteDialog } from "@/features/guru/components/guru-delete-dialog";
 import { GuruBulkDeleteDialog } from "@/features/guru/components/guru-bulk-delete-dialog";
 import { BulkActionFab } from "@/components/ui/bulk-action-fab";
-import { Plus, FileUp, PenSquare } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Plus, FileUp, UserCheck, BookOpen, UserPlus } from "lucide-react";
 
 import { 
   useGetGuru, 
+  useUpdateGuru,
   useDeleteGuru, 
   useBulkDeleteGuru,
   useResetPasswordGuru 
@@ -29,7 +30,12 @@ import type { Guru } from "@/features/guru/types/guru.types";
 export default function GuruPage() {
   const { t } = useTranslation(["guru", "common"]);
 
+  // Tab State: "halaqoh" or "badal"
+  const [activeTab, setActiveTab] = useState<"halaqoh" | "badal">("halaqoh");
+
   const [formOpen, setFormOpen] = useState(false);
+  const [badalFormOpen, setBadalFormOpen] = useState(false);
+  const [assignBadalOpen, setAssignBadalOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -45,9 +51,14 @@ export default function GuruPage() {
 
   // Queries & Mutations
   const { data: guruList = [], isLoading } = useGetGuru();
+  const updateMutation = useUpdateGuru();
   const deleteMutation = useDeleteGuru();
   const bulkDeleteMutation = useBulkDeleteGuru();
   const resetPasswordMutation = useResetPasswordGuru();
+
+  // Split into Halaqoh and Badal groups
+  const halaqohGurus = useMemo(() => guruList.filter((g) => !g.isBadal), [guruList]);
+  const badalGurus = useMemo(() => guruList.filter((g) => !!g.isBadal), [guruList]);
 
   const handleOpenForm = (guru: Guru | null = null) => {
     setSelectedGuru(guru);
@@ -72,7 +83,10 @@ export default function GuruPage() {
   };
 
   const handleResetPassword = (guru: Guru) => {
-    if (!guru.authUid) return;
+    if (!isValidAuthUid(guru.authUid)) {
+      toast.error("Akun Autentikasi guru belum aktif atau tidak valid.");
+      return;
+    }
     if (confirm(`Apakah Anda yakin ingin mereset password untuk guru ${guru.nama}? Password akan dikembalikan ke default: "generasi554"`)) {
       resetPasswordMutation.mutate(guru.authUid);
     }
@@ -116,9 +130,12 @@ export default function GuruPage() {
     }
   };
 
+  // Base list depending on active tab
+  const currentBaseList = activeTab === "halaqoh" ? halaqohGurus : badalGurus;
+
   // Client-side filtering logic
   const filteredGuru = useMemo(() => {
-    return guruList.filter((guru) => {
+    return currentBaseList.filter((guru) => {
       // 1. Filter by search (Nama or NIP)
       if (search) {
         const queryVal = search.toLowerCase();
@@ -134,7 +151,7 @@ export default function GuruPage() {
 
       return true;
     });
-  }, [guruList, search, selectedProgram]);
+  }, [currentBaseList, search, selectedProgram]);
 
   const selectedGurusList = useMemo(() => {
     return guruList.filter((g) => selectedIds.includes(g.id));
@@ -142,42 +159,129 @@ export default function GuruPage() {
 
   return (
     <PageContainer>
+      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
         <div>
           <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-primary">
             {t("guru:subtitle")}
           </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Manajemen data ustadz pembimbing halaqoh dan guru badal tetap pesantren
+          </p>
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <DropdownMenu>
-            <DropdownMenuTrigger className="flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2 rounded-lg text-sm font-medium transition-colors outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 w-full sm:w-auto cursor-pointer">
-              <Plus className="w-4 h-4" />
-              {t("common:actions.add")}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={() => handleOpenForm(null)} className="cursor-pointer gap-2">
-                <PenSquare className="w-4 h-4 text-muted-foreground" />
-                <span>Input Manual</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setBulkOpen(true)} className="cursor-pointer gap-2">
+        {/* Action Buttons based on Active Tab */}
+        <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          {activeTab === "halaqoh" ? (
+            <>
+              <Button
+                onClick={() => handleOpenForm(null)}
+                size="sm"
+                className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 text-xs sm:text-sm font-semibold rounded-lg cursor-pointer h-9 px-3.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Input Guru Halaqoh</span>
+              </Button>
+              <Button
+                onClick={() => setBulkOpen(true)}
+                variant="outline"
+                size="sm"
+                className="gap-2 text-xs sm:text-sm font-semibold rounded-lg border-border/60 hover:bg-muted cursor-pointer h-9 px-3.5"
+              >
                 <FileUp className="w-4 h-4 text-muted-foreground" />
                 <span>Upload CSV/XLSX</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                onClick={() => setAssignBadalOpen(true)}
+                size="sm"
+                className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 text-xs sm:text-sm font-semibold rounded-lg cursor-pointer h-9 px-3.5"
+              >
+                <UserCheck className="w-4 h-4" />
+                <span>Tetapkan dari Guru Terdaftar</span>
+              </Button>
+              <Button
+                onClick={() => setBadalFormOpen(true)}
+                variant="outline"
+                size="sm"
+                className="gap-2 text-xs sm:text-sm font-semibold rounded-lg border-border/60 hover:bg-muted cursor-pointer h-9 px-3.5"
+              >
+                <Plus className="w-4 h-4 text-muted-foreground" />
+                <span>Akun Badal Baru</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
+      {/* Tabs Layout: Guru Halaqoh vs Guru Badal Tetap */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => {
+          setActiveTab(val as "halaqoh" | "badal");
+          setSelectedIds([]);
+          setIsSelectionMode(false);
+        }}
+        className="space-y-4"
+      >
+        <TabsList className="bg-muted/60 p-1 rounded-xl h-auto flex flex-wrap gap-1 max-w-fit border border-border/50">
+          <TabsTrigger
+            value="halaqoh"
+            className="group gap-2 text-xs sm:text-sm font-semibold rounded-lg px-3.5 py-1.5 transition-all cursor-pointer data-active:[&_svg]:text-primary-foreground [&[data-active]_svg]:text-primary-foreground"
+          >
+            <BookOpen className="w-4 h-4 text-primary transition-colors group-data-active:text-primary-foreground group-data-[active]:text-primary-foreground" />
+            <span>Guru Halaqoh ({halaqohGurus.length})</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="badal"
+            className="group gap-2 text-xs sm:text-sm font-semibold rounded-lg px-3.5 py-1.5 transition-all cursor-pointer data-active:[&_svg]:text-primary-foreground [&[data-active]_svg]:text-primary-foreground"
+          >
+            <UserCheck className="w-4 h-4 text-primary transition-colors group-data-active:text-primary-foreground group-data-[active]:text-primary-foreground" />
+            <span>Guru Badal ({badalGurus.length})</span>
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 2 Info Banner when on Badal */}
+        <TabsContent value="badal" className="space-y-4 mt-0 outline-none">
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-start sm:items-center gap-2.5">
+              <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
+                <UserCheck className="w-4 h-4" />
+              </div>
+              <div className="space-y-0.5">
+                <p className="font-semibold text-foreground">
+                  Daftar Akun Guru Badal (Pengganti)
+                </p>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  Akun pengajar khusus badal yang bertugas menggantikan kelompok halaqoh saat ustadz asli berhalangan hadir. Anda dapat membuat akun badal dari ustadz terdaftar atau menambahkan akun baru.
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => setAssignBadalOpen(true)}
+              className="shrink-0 text-xs bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 cursor-pointer h-8"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>+ Buat dari Guru Terdaftar</span>
+            </Button>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Filter Bar (Search + Program Filter) */}
       <GuruFilterBar 
         search={search}
         setSearch={setSearch}
         selectedProgram={selectedProgram}
         setSelectedProgram={setSelectedProgram}
         filteredCount={filteredGuru.length}
-        totalCount={guruList.length}
+        totalCount={currentBaseList.length}
       />
       
+      {/* Teachers Table */}
       <GuruTable 
         data={filteredGuru}
         isLoading={isLoading}
@@ -190,17 +294,33 @@ export default function GuruPage() {
         onToggleSelectAll={handleToggleSelectAll}
       />
 
+      {/* Form Dialog: Add/Edit Regular Guru */}
       <GuruFormDialog 
         open={formOpen} 
         onOpenChange={setFormOpen} 
         editData={selectedGuru}
       />
 
+      {/* Dialog: Assign Existing Teacher as Badal */}
+      <GuruBadalAssignDialog
+        open={assignBadalOpen}
+        onOpenChange={setAssignBadalOpen}
+        guruList={guruList}
+      />
+
+      {/* Form Dialog: Add Brand New Badal Teacher */}
+      <GuruBadalFormDialog 
+        open={badalFormOpen} 
+        onOpenChange={setBadalFormOpen} 
+      />
+
+      {/* Bulk Upload Dialog */}
       <GuruBulkDialog 
         open={bulkOpen} 
         onOpenChange={setBulkOpen} 
       />
 
+      {/* Delete Dialog */}
       <GuruDeleteDialog 
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
@@ -209,6 +329,7 @@ export default function GuruPage() {
         isPending={deleteMutation.isPending}
       />
 
+      {/* Bulk Delete Dialog */}
       <GuruBulkDeleteDialog 
         open={bulkDeleteOpen}
         onOpenChange={setBulkDeleteOpen}

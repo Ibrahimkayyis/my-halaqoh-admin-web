@@ -34,6 +34,10 @@ export async function getAbsensiByDateRange(
       tanggal: (data.tanggal as Timestamp)?.toDate() ?? new Date(),
       sesi: data.sesi as SesiHalaqoh,
       createdAt: (data.createdAt as Timestamp)?.toDate() ?? new Date(),
+      isBadal: data.isBadal === true,
+      badalGuruId: data.badalGuruId as string | undefined,
+      badalGuruNama: data.badalGuruNama as string | undefined,
+      records: data.records as any,
     };
   });
 }
@@ -67,6 +71,10 @@ export function subscribeGuruAbsensiByDateRange(
           tanggal: (data.tanggal as Timestamp)?.toDate() ?? new Date(),
           sesi: data.sesi as SesiHalaqoh,
           createdAt: (data.createdAt as Timestamp)?.toDate() ?? new Date(),
+          isBadal: data.isBadal === true,
+          badalGuruId: data.badalGuruId as string | undefined,
+          badalGuruNama: data.badalGuruNama as string | undefined,
+          records: data.records as any,
         };
       });
       onData(records);

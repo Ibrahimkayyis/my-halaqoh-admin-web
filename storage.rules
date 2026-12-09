@@ -1,0 +1,111 @@
+rules_version = '2';
+
+// ============================================================================
+// MyHalaqoh — Cloud Storage Security Rules (Hardened Production Rules)
+// ============================================================================
+// Paths:
+//   /profile_pictures/{fileName}
+//     - Mobile Guru:   guru_{linkedDocId}_{timestamp}.{ext}
+//     - Web Guru:      guru_{nip}_{timestamp}.{ext}
+//     - Mobile Santri: santri_{linkedDocId}_{timestamp}.{ext}
+//     - Web Santri:    santri_{nis}_{timestamp}.{ext}
+//   /feedback_attachments/{feedbackId}/{fileName}
+//     - Mobile Feedback: fb_{timestamp}/attachment_{index}_{timestamp}.{ext}
+// ============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function userDocExists() {
+      return isAuthenticated() &&
+        firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function userData() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function userRole() {
+      return userDocExists() ? userData().role : null;
+    }
+
+    function isAdminOrSuperAdmin() {
+      return userRole() == 'admin' || userRole() == 'super_admin';
+    }
+
+    function isNonBadalGuru() {
+      return userRole() == 'guru' && userData().get('isBadal', false) == false;
+    }
+
+    function isSantri() {
+      return userRole() == 'santri';
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in [
+          'image/jpeg',
+          'image/jpg',
+          'image/png',
+          'image/webp'
+        ];
+    }
+
+    function ownsProfilePicture(fileName, prefix) {
+      let linkedId = userData().get('linkedDocId', '');
+      let ident = userData().get('identifier', '');
+      return (linkedId != '' && fileName.matches('^' + prefix + '_' + linkedId + '_[0-9]+\\.(jpg|jpeg|png|webp|JPG|JPEG|PNG|WEBP)$'))
+        || (ident != '' && fileName.matches('^' + prefix + '_' + ident + '_[0-9]+\\.(jpg|jpeg|png|webp|JPG|JPEG|PNG|WEBP)$'));
+    }
+
+    // Profile pictures: readable by active users; write/delete strictly owner or admin
+    match /profile_pictures/{fileName} {
+      allow read: if userDocExists();
+
+      allow create, update: if isValidImageUpload() && (
+        isAdminOrSuperAdmin()
+        || (isNonBadalGuru() && ownsProfilePicture(fileName, 'guru'))
+        || (isSantri() && ownsProfilePicture(fileName, 'santri'))
+      );
+
+      allow delete: if isAdminOrSuperAdmin()
+        || (isNonBadalGuru() && ownsProfilePicture(fileName, 'guru'))
+        || (isSantri() && ownsProfilePicture(fileName, 'santri'));
+    }
+
+    // Feedback attachments (owner-scoped): readable only by owner or admin
+    match /feedback_attachments/{userId}/{feedbackId}/{fileName} {
+      allow read: if userDocExists() && (
+        request.auth.uid == userId || isAdminOrSuperAdmin()
+      );
+
+      allow create: if userDocExists()
+        && request.auth.uid == userId
+        && feedbackId.matches('^fb_[0-9]+$')
+        && fileName.matches('^attachment_[0-9]+_[0-9]+\\.(jpg|jpeg|png|webp|JPG|JPEG|PNG|WEBP)$')
+        && isValidImageUpload();
+
+      allow update: if isAdminOrSuperAdmin() && isValidImageUpload();
+      allow delete: if isAdminOrSuperAdmin();
+    }
+
+    // Legacy feedback attachments path: admin-only read/manage, no new client uploads
+    match /feedback_attachments/{feedbackId}/{fileName} {
+      allow read: if isAdminOrSuperAdmin();
+      allow create: if false;
+      allow update: if isAdminOrSuperAdmin() && isValidImageUpload();
+      allow delete: if isAdminOrSuperAdmin();
+    }
+
+    // Explicit default deny for all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

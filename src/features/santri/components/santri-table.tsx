@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Pencil, KeyRound, Trash2, Eye } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { isValidAuthUid } from "@/lib/utils/auth-uid";
 import type { Santri } from "../types/santri.types";
 
 interface SantriTableProps {
@@ -191,8 +192,12 @@ export function SantriTable({
                       size="icon" 
                       className="h-8 w-8 text-muted-foreground hover:text-foreground"
                       onClick={() => onResetPassword(santri)}
-                      disabled={!santri.authUid}
-                      title={!santri.authUid ? "Akun Auth belum aktif" : "Reset Password"}
+                      disabled={!isValidAuthUid(santri.authUid)}
+                      title={
+                        !isValidAuthUid(santri.authUid)
+                          ? "Akun Auth belum aktif atau tidak valid"
+                          : "Reset Password"
+                      }
                     >
                       <KeyRound className="h-4 w-4" />
                       <span className="sr-only">Reset Password</span>

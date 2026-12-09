@@ -13,9 +13,10 @@ import { SertifikasiRejectDialog } from "@/features/sertifikasi/components/serti
 import { SertifikasiGradingDialog } from "@/features/sertifikasi/components/sertifikasi-grading-dialog";
 import { SertifikasiDetailDialog } from "@/features/sertifikasi/components/sertifikasi-detail-dialog";
 import { KelolaPengujiDialog } from "@/features/sertifikasi/components/kelola-penguji-dialog";
+import { SertifikasiReportDialog } from "@/features/sertifikasi/components/sertifikasi-report-dialog";
 import { useGetSertifikasi } from "@/features/sertifikasi/hooks/use-sertifikasi";
 import type { SertifikasiTahfidz } from "@/features/sertifikasi/types/sertifikasi.types";
-import { Award, UserCheck } from "lucide-react";
+import { Award, UserCheck, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -111,6 +112,7 @@ export default function SertifikasiTahfidzPage() {
   const [gradingOpen, setGradingOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [managePengujiOpen, setManagePengujiOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
 
   // Queries
   const { data: sertifikasiList = [], isLoading } = useGetSertifikasi();
@@ -231,17 +233,27 @@ export default function SertifikasiTahfidzPage() {
           </div>
         </div>
 
-        {/* Action: Kelola Penguji */}
-        <div className="flex items-center gap-2">
+        {/* Actions: Kelola Penguji & Buat Laporan PDF */}
+        <div className="flex flex-col xs:flex-row items-stretch xs:items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setManagePengujiOpen(true)}
-            className="w-full sm:w-auto h-10 sm:h-9 shrink-0 gap-2 cursor-pointer shadow-xs border-border hover:bg-muted/60"
+            className="w-full xs:w-auto h-10 sm:h-9 shrink-0 gap-2 cursor-pointer shadow-xs border-border hover:bg-muted/60"
           >
             <UserCheck className="h-4 w-4 text-primary" />
             <span>{t("sertifikasi:managePenguji.headerBtn", "Kelola Penguji")}</span>
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setReportDialogOpen(true)}
+            className="w-full xs:w-auto h-10 sm:h-9 px-4 text-xs font-semibold gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs shrink-0 cursor-pointer"
+          >
+            <Download className="h-4 w-4" />
+            <span>{t("sertifikasi:report.generateButton", "Buat Laporan PDF")}</span>
           </Button>
         </div>
       </div>
@@ -308,6 +320,11 @@ export default function SertifikasiTahfidzPage() {
       <KelolaPengujiDialog
         open={managePengujiOpen}
         onOpenChange={setManagePengujiOpen}
+      />
+
+      <SertifikasiReportDialog
+        open={reportDialogOpen}
+        onOpenChange={setReportDialogOpen}
       />
     </PageContainer>
   );
