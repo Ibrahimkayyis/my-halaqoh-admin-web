@@ -220,13 +220,84 @@ export async function updateSantri(
 // Note: Cloud Function `deleteUserAccount` (Firestore trigger) automatically
 // deletes the Firebase Auth user + /users metadata doc when a santri doc is deleted.
 
+/**
+ * Removes deleted santri IDs from their assigned halaqoh's `santriIds` array
+ * and keeps `jumlahSantri` synchronized so halaqoh documents do not retain
+ * dangling references.
+ */
+async function removeSantriFromHalaqohGroups(
+  halaqohToSantriIds: Map<string, Set<string>>
+): Promise<void> {
+  if (halaqohToSantriIds.size === 0) return;
+
+  await Promise.all(
+    Array.from(halaqohToSantriIds.entries()).map(
+      async ([halaqohId, removedIds]) => {
+        try {
+          const halaqohRef = doc(db, "halaqoh", halaqohId);
+          const halaqohSnap = await getDoc(halaqohRef);
+          if (!halaqohSnap.exists()) return;
+
+          const currentIds =
+            (halaqohSnap.data().santriIds as string[] | undefined) ?? [];
+          const nextIds = currentIds.filter((sid) => !removedIds.has(sid));
+          const currentJumlah =
+            (halaqohSnap.data().jumlahSantri as number | undefined) ??
+            currentIds.length;
+
+          if (
+            nextIds.length === currentIds.length &&
+            currentJumlah === nextIds.length
+          ) {
+            return;
+          }
+
+          await updateDoc(halaqohRef, {
+            santriIds: nextIds,
+            jumlahSantri: nextIds.length,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          console.warn(
+            `Could not clean up santri refs from halaqoh ${halaqohId}:`,
+            err
+          );
+        }
+      }
+    )
+  );
+}
+
 export async function deleteSantri(id: string): Promise<void> {
   const docRef = doc(db, collectionName, id);
+  const snap = await getDoc(docRef);
+  const halaqohId = snap.exists()
+    ? (snap.data().halaqohId as string | null | undefined)
+    : null;
+
   await deleteDoc(docRef);
+
+  if (halaqohId) {
+    await removeSantriFromHalaqohGroups(new Map([[halaqohId, new Set([id])]]));
+  }
 }
 
 export async function bulkDeleteSantri(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
+
+  const snapshots = await Promise.all(
+    ids.map((id) => getDoc(doc(db, collectionName, id)))
+  );
+  const halaqohToSantriIds = new Map<string, Set<string>>();
+  snapshots.forEach((snap) => {
+    if (!snap.exists()) return;
+    const halaqohId = snap.data().halaqohId as string | null | undefined;
+    if (!halaqohId) return;
+    const existing = halaqohToSantriIds.get(halaqohId) ?? new Set<string>();
+    existing.add(snap.id);
+    halaqohToSantriIds.set(halaqohId, existing);
+  });
+
   const CHUNK_SIZE = 450;
   for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
     const chunk = ids.slice(i, i + CHUNK_SIZE);
@@ -236,6 +307,8 @@ export async function bulkDeleteSantri(ids: string[]): Promise<void> {
     }
     await batch.commit();
   }
+
+  await removeSantriFromHalaqohGroups(halaqohToSantriIds);
 }
 
 // ==================== RESET PASSWORD (via Cloud Function) ====================

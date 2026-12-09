@@ -33,6 +33,19 @@ function toHalaqoh(id: string, data: Record<string, any>): Halaqoh {
   };
 }
 
+/**
+ * Resolves a list of document IDs down to refs that currently exist in Firestore
+ * so `writeBatch.update` never fails atomically on already-deleted documents.
+ */
+async function getExistingDocRefs(collectionPath: string, ids: string[]) {
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+  const snapshots = await Promise.all(
+    uniqueIds.map((docId) => getDoc(doc(db, collectionPath, docId)))
+  );
+  return snapshots.filter((snap) => snap.exists()).map((snap) => snap.ref);
+}
+
 // ==================== READ ====================
 
 export async function getAllHalaqoh(): Promise<Halaqoh[]> {
@@ -126,30 +139,33 @@ export async function updateHalaqoh(
     updatedAt: serverTimestamp(),
   });
 
-  // Step 3: Batch sync santri.halaqohId references
+  // Step 3: Batch sync santri.halaqohId references (skip already-deleted santri docs)
   const removedSantri = oldSantriIds.filter((sid) => !data.santriIds.includes(sid));
   const addedSantri = data.santriIds.filter((sid) => !oldSantriIds.includes(sid));
 
   if (removedSantri.length > 0 || addedSantri.length > 0) {
-    const batch = writeBatch(db);
-    // Clear halaqohId from removed santri
-    for (const santriId of removedSantri) {
-      const santriRef = doc(db, SANTRI_COLLECTION, santriId);
-      batch.update(santriRef, { halaqohId: null, updatedAt: serverTimestamp() });
+    const [existingRemovedRefs, existingAddedRefs] = await Promise.all([
+      getExistingDocRefs(SANTRI_COLLECTION, removedSantri),
+      getExistingDocRefs(SANTRI_COLLECTION, addedSantri),
+    ]);
+
+    if (existingRemovedRefs.length > 0 || existingAddedRefs.length > 0) {
+      const batch = writeBatch(db);
+      for (const santriRef of existingRemovedRefs) {
+        batch.update(santriRef, { halaqohId: null, updatedAt: serverTimestamp() });
+      }
+      for (const santriRef of existingAddedRefs) {
+        batch.update(santriRef, { halaqohId: id, updatedAt: serverTimestamp() });
+      }
+      await batch.commit();
     }
-    // Set halaqohId on newly added santri
-    for (const santriId of addedSantri) {
-      const santriRef = doc(db, SANTRI_COLLECTION, santriId);
-      batch.update(santriRef, { halaqohId: id, updatedAt: serverTimestamp() });
-    }
-    await batch.commit();
   }
 }
 
 // ==================== DELETE ====================
 // Mirror of HalaqohRemoteDataSourceImpl.delete() in Dart:
 // 1. Get halaqoh → read santriIds
-// 2. writeBatch: set halaqohId = null for all santri
+// 2. writeBatch: set halaqohId = null for existing santri (skip dangling IDs)
 // 3. deleteDoc halaqoh
 
 export async function deleteHalaqoh(id: string): Promise<void> {
@@ -161,11 +177,11 @@ export async function deleteHalaqoh(id: string): Promise<void> {
     ? (snap.data().santriIds as string[]) ?? []
     : [];
 
-  // Step 2: Clear halaqohId from all santri in this group
-  if (santriIds.length > 0) {
+  // Step 2: Clear halaqohId from all existing santri in this group
+  const existingSantriRefs = await getExistingDocRefs(SANTRI_COLLECTION, santriIds);
+  if (existingSantriRefs.length > 0) {
     const batch = writeBatch(db);
-    for (const santriId of santriIds) {
-      const santriRef = doc(db, SANTRI_COLLECTION, santriId);
+    for (const santriRef of existingSantriRefs) {
       batch.update(santriRef, { halaqohId: null, updatedAt: serverTimestamp() });
     }
     await batch.commit();
