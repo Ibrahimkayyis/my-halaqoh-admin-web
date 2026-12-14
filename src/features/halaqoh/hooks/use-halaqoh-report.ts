@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getAbsensiByDateRange } from "@/lib/firestore/queries/kehadiran-santri.queries";
+import { getAbsensiByHalaqohAndDateRange } from "@/lib/firestore/queries/kehadiran-santri.queries";
+import { toLocalDateKey } from "@/lib/firestore/hooks/use-daily-absensi";
 import { useGetHalaqoh } from "@/features/halaqoh/hooks/use-halaqoh";
 import { useGetSantri } from "@/features/santri/hooks/use-santri";
 import { ScheduleHelper } from "../utils/schedule-helper";
@@ -18,8 +19,8 @@ export function useHalaqohReport(
   periodLabel: string = "",
   enabled: boolean = false
 ) {
-  const { data: halaqohList = [] } = useGetHalaqoh();
-  const { data: santriList = [] } = useGetSantri();
+  const { data: halaqohList = [] } = useGetHalaqoh({ enabled });
+  const { data: santriList = [] } = useGetSantri({ enabled });
 
   const halaqoh = useMemo(
     () => halaqohList.find((h) => h.id === halaqohId) ?? null,
@@ -34,14 +35,15 @@ export function useHalaqohReport(
     [santriList, halaqohId]
   );
 
-  const startKey = startDate ? startDate.toISOString().split("T")[0] : "";
-  const endKey = endDate ? endDate.toISOString().split("T")[0] : "";
+  const startKey = startDate ? toLocalDateKey(startDate) : "";
+  const endKey = endDate ? toLocalDateKey(endDate) : "";
 
   // queryKey memuat startKey/endKey yang menentukan startDate/endDate secara 1-ke-1.
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
   const { data: absensiDocs = [], isLoading } = useQuery({
     queryKey: ["halaqoh-report", halaqohId, startKey, endKey],
-    queryFn: () => getAbsensiByDateRange(startDate!, endDate!),
+    queryFn: () => getAbsensiByHalaqohAndDateRange(halaqohId, startDate!, endDate!),
+    staleTime: 5 * 60 * 1000,
     enabled: enabled && !!halaqohId && !!startDate && !!endDate,
   });
 

@@ -9,6 +9,7 @@ export function useGetKelas() {
   return useQuery({
     queryKey: KELAS_QUERY_KEY,
     queryFn: getKelas,
+    staleTime: 15 * 60 * 1000,
   });
 }
 

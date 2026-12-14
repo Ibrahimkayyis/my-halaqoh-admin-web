@@ -1,10 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getAllSertifikasi,
   subscribeAllSertifikasi,
   getPengujiSertifikasi,
-  subscribePengujiSertifikasi,
   addPengujiSertifikasi,
   removePengujiSertifikasi,
   approveSertifikasi,
@@ -13,6 +12,8 @@ import {
   type ApproveSertifikasiData,
   type GradeSertifikasiData,
 } from "@/lib/firestore/queries/sertifikasi.queries";
+import { subscribeShared } from "@/lib/firestore/shared-listeners";
+import type { SertifikasiTahfidz } from "../types/sertifikasi.types";
 import { toast } from "sonner";
 
 export const SERTIFIKASI_QUERY_KEY = ["sertifikasi"];
@@ -20,58 +21,69 @@ export const PENGUJI_SERTIFIKASI_QUERY_KEY = ["penguji-sertifikasi"];
 
 // ==================== READ (REAL-TIME) ====================
 
-export function useGetSertifikasi() {
+/**
+ * Realtime hook untuk seluruh data sertifikasi tahfidz.
+ * Menggunakan 1 shared ref-counted onSnapshot listener tanpa parallel getDocs.
+ */
+export function useGetSertifikasi(options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
   const queryClient = useQueryClient();
+  const [hydrated, setHydrated] = useState(
+    () => queryClient.getQueryData(SERTIFIKASI_QUERY_KEY) !== undefined
+  );
+  const [snapshotError, setSnapshotError] = useState<Error | null>(null);
 
-  const queryResult = useQuery({
+  const queryResult = useQuery<SertifikasiTahfidz[], Error>({
     queryKey: SERTIFIKASI_QUERY_KEY,
     queryFn: getAllSertifikasi,
     staleTime: Infinity,
+    enabled: false,
   });
 
   useEffect(() => {
-    const unsubscribe = subscribeAllSertifikasi(
+    if (!enabled) return;
+
+    const unsubscribe = subscribeShared<SertifikasiTahfidz[]>(
+      "sertifikasi:all",
+      subscribeAllSertifikasi,
       (data) => {
         queryClient.setQueryData(SERTIFIKASI_QUERY_KEY, data);
+        setSnapshotError(null);
+        setHydrated(true);
       },
       (err) => {
         console.error("Firestore realtime all sertifikasi error:", err);
+        setSnapshotError(err);
+        setHydrated(true);
       }
     );
 
     return () => {
       unsubscribe();
     };
-  }, [queryClient]);
+  }, [queryClient, enabled]);
 
-  return queryResult;
+  return {
+    data: queryResult.data,
+    isLoading: enabled && queryResult.data === undefined && !hydrated,
+    isFetching: queryResult.isFetching,
+    isSuccess: queryResult.data !== undefined,
+    isError: Boolean(snapshotError ?? queryResult.error),
+    error: snapshotError ?? queryResult.error,
+    refetch: queryResult.refetch,
+  };
 }
 
-export function useGetPengujiSertifikasi() {
-  const queryClient = useQueryClient();
-
-  const queryResult = useQuery({
+/**
+ * One-shot query untuk daftar dewan penguji sertifikasi (jarang berubah; hemat listener).
+ */
+export function useGetPengujiSertifikasi(options?: { enabled?: boolean }) {
+  return useQuery({
     queryKey: PENGUJI_SERTIFIKASI_QUERY_KEY,
     queryFn: getPengujiSertifikasi,
-    staleTime: Infinity,
+    staleTime: 10 * 60 * 1000,
+    enabled: options?.enabled ?? true,
   });
-
-  useEffect(() => {
-    const unsubscribe = subscribePengujiSertifikasi(
-      (data) => {
-        queryClient.setQueryData(PENGUJI_SERTIFIKASI_QUERY_KEY, data);
-      },
-      (err) => {
-        console.error("Firestore realtime penguji error:", err);
-      }
-    );
-
-    return () => {
-      unsubscribe();
-    };
-  }, [queryClient]);
-
-  return queryResult;
 }
 
 export function useAddPengujiSertifikasi() {
@@ -112,13 +124,11 @@ export function useRemovePengujiSertifikasi() {
 // ==================== MUTATIONS ====================
 
 export function useApproveSertifikasi() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: ApproveSertifikasiData }) =>
       approveSertifikasi(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: SERTIFIKASI_QUERY_KEY });
+      // Cache SERTIFIKASI_QUERY_KEY diperbarui otomatis oleh shared onSnapshot listener.
       toast.success("Pengajuan sertifikasi berhasil disetujui & dijadwalkan");
     },
     onError: (error: unknown) => {
@@ -130,13 +140,10 @@ export function useApproveSertifikasi() {
 }
 
 export function useRejectSertifikasi() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: ({ id, alasan }: { id: string; alasan: string }) =>
       rejectSertifikasi(id, alasan),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: SERTIFIKASI_QUERY_KEY });
       toast.success("Pengajuan sertifikasi telah ditolak");
     },
     onError: (error: unknown) => {
@@ -148,13 +155,10 @@ export function useRejectSertifikasi() {
 }
 
 export function useGradeSertifikasi() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: GradeSertifikasiData }) =>
       gradeSertifikasi(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: SERTIFIKASI_QUERY_KEY });
       toast.success("Hasil ujian sertifikasi berhasil disimpan");
     },
     onError: (error: unknown) => {

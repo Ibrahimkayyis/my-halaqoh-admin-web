@@ -13,6 +13,7 @@ import {
   Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
+import { toLocalDateKey } from "@/lib/firestore/hooks/use-daily-absensi";
 import type { Guru } from "../types/guru.types";
 import type { Halaqoh } from "@/types/models/halaqoh.types";
 import type { Santri } from "@/features/santri/types/santri.types";
@@ -289,9 +290,15 @@ export function useGuruAttendanceStats(
     return { startDate: start, endDate: end };
   }, [preset]);
 
+  const startKey = toLocalDateKey(startDate);
+  const endKey = toLocalDateKey(endDate);
+
+  // queryKey memuat startKey/endKey yang menentukan startDate/endDate secara 1-ke-1.
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
   const { data: records = [], isLoading } = useQuery({
-    queryKey: [...GURU_DETAIL_QUERY_KEY, "attendance", guruId, preset, startDate.toISOString(), endDate.toISOString()],
+    queryKey: [...GURU_DETAIL_QUERY_KEY, "attendance", guruId, preset, startKey, endKey],
     queryFn: () => getGuruAttendanceRecords(guruId, startDate, endDate),
+    staleTime: 5 * 60 * 1000,
     enabled: !!guruId,
   });
 

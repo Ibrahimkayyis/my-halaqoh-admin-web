@@ -366,6 +366,8 @@ export function HafalanAchievementChart() {
     tahunAjaran,
     semesterAktif,
     isLoading,
+    isRefreshing,
+    lastUpdatedAt,
     isError,
     refetch,
   } = useDashboardHafalan();
@@ -443,8 +445,35 @@ export function HafalanAchievementChart() {
         })
     : t("charts.hafalanNoTargetGlobal", "Target belum diatur");
 
+  const formattedUpdatedAt = lastUpdatedAt
+    ? lastUpdatedAt.toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
+
   return (
     <div className="space-y-4">
+      {/* Cache freshness indicator & manual refresh control */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <p className="text-xs text-muted-foreground">
+          {formattedUpdatedAt
+            ? `Capaian hafalan terakhir diperbarui pukul ${formattedUpdatedAt}`
+            : "Data capaian target hafalan"}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => refetch()}
+          disabled={isRefreshing}
+          className="h-8 px-3 text-xs font-medium gap-1.5 cursor-pointer"
+        >
+          <RefreshCw className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")} />
+          <span>{isRefreshing ? "Memperbarui..." : "Perbarui Data"}</span>
+        </Button>
+      </div>
+
       {/* 2 Separate Charts: Program Reguler & Program Takhassus */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
         {/* Card 1: Program Reguler */}

@@ -4,9 +4,14 @@ import {
   getTotalAyatInJuz,
   getTotalAyatForJuzList,
   calculateSantriHafalan,
+  calculateSantriHafalanFromSummary,
+  parseCompactAyatRanges,
   countMemorizedInSubRange,
 } from "../quran-service";
-import type { HafalanSantriDoc } from "@/lib/firestore/queries/kehadiran-santri.queries";
+import type {
+  HafalanSantriDoc,
+  SantriHafalanSummaryDoc,
+} from "@/lib/firestore/queries/kehadiran-santri.queries";
 
 describe("quran-service", () => {
   it("should return correct Juz metadata and verse counts", () => {
@@ -184,5 +189,98 @@ describe("quran-service", () => {
     // UTS sub-range (142..202) should be 0, UAS sub-range (203..252) should be 50
     expect(countMemorizedInSubRange(spBaqarah, 142, 202)).toBe(0);
     expect(countMemorizedInSubRange(spBaqarah, 203, 252)).toBe(50);
+  });
+
+  it("should parse compact ayat range specs including disjoint intervals and single verses", () => {
+    expect(parseCompactAyatRanges("1-42")).toEqual([{ start: 1, end: 42 }]);
+    expect(parseCompactAyatRanges("1-10, 15, 282-286")).toEqual([
+      { start: 1, end: 10 },
+      { start: 15, end: 15 },
+      { start: 282, end: 286 },
+    ]);
+    expect(parseCompactAyatRanges("")).toEqual([]);
+  });
+
+  it("calculateSantriHafalanFromSummary should match calculateSantriHafalan with 0 mismatch including Reguler sub-ranges", () => {
+    const summary: SantriHafalanSummaryDoc = {
+      santriId: "santri-live-sample",
+      juzProgressMap: { "3": 14 / 126, "30": 1 },
+      juzMemorizedAyatMap: { "3": 14, "30": 564 },
+      memorizedSurahRanges: {
+        // Partial Juz 3 (Al-Baqarah 282-286 & Ali Imran 1-9) + Reguler sub-range Ash-Shaff 1-5
+        "2": "282-286",
+        "3": "1-9",
+        "61": "1-5",
+      },
+      completedJuzList: [],
+      totalMemorizedAyat: 19,
+      totalZiyadahRecords: 3,
+      lastSetoranAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const rawRecords: HafalanSantriDoc[] = [
+      {
+        id: "r1",
+        santriId: "santri-live-sample",
+        juz: 3,
+        surah: "Al-Baqarah",
+        surahNumber: 2,
+        ayatMulai: 282,
+        ayatSelesai: 286,
+        jenis: "ziyadah",
+        nilai: "A",
+        nilaiKelancaran: 90,
+        nilaiTajwid: 90,
+        tanggalSetoran: new Date(),
+        createdAt: new Date(),
+      },
+      {
+        id: "r2",
+        santriId: "santri-live-sample",
+        juz: 3,
+        surah: "Ali Imran",
+        surahNumber: 3,
+        ayatMulai: 1,
+        ayatSelesai: 9,
+        jenis: "ziyadah",
+        nilai: "A",
+        nilaiKelancaran: 90,
+        nilaiTajwid: 90,
+        tanggalSetoran: new Date(),
+        createdAt: new Date(),
+      },
+      {
+        id: "r3",
+        santriId: "santri-live-sample",
+        juz: 28,
+        surah: "Ash-Shaff",
+        surahNumber: 61,
+        ayatMulai: 1,
+        ayatSelesai: 5,
+        jenis: "ziyadah",
+        nilai: "A",
+        nilaiKelancaran: 90,
+        nilaiTajwid: 90,
+        tanggalSetoran: new Date(),
+        createdAt: new Date(),
+      },
+    ];
+
+    const fromRaw = calculateSantriHafalan("santri-live-sample", rawRecords, [3, 28]);
+    const fromSummary = calculateSantriHafalanFromSummary(
+      "santri-live-sample",
+      summary,
+      [3, 28]
+    );
+
+    expect(fromSummary.totalMemorizedAyat).toBe(fromRaw.totalMemorizedAyat);
+    expect(fromSummary.completedJuzList).toEqual(fromRaw.completedJuzList);
+    expect(fromSummary.juzProgressMap.get(3)?.memorizedAyat).toBe(14);
+    const spAshShaff = fromSummary.juzProgressMap
+      .get(28)!
+      .surahProgressList.find((s) => s.surahId === 61)!;
+    expect(countMemorizedInSubRange(spAshShaff, 1, 5)).toBe(5);
+    expect(countMemorizedInSubRange(spAshShaff, 6, 14)).toBe(0);
   });
 });

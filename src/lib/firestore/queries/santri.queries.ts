@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  documentId,
   getDocs,
   getDoc,
   updateDoc,
@@ -285,18 +286,29 @@ export async function deleteSantri(id: string): Promise<void> {
 export async function bulkDeleteSantri(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
 
-  const snapshots = await Promise.all(
-    ids.map((id) => getDoc(doc(db, collectionName, id)))
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+  const IN_CHUNK_SIZE = 30;
+  const colRef = collection(db, collectionName);
+  const queryChunks: string[][] = [];
+  for (let i = 0; i < uniqueIds.length; i += IN_CHUNK_SIZE) {
+    queryChunks.push(uniqueIds.slice(i, i + IN_CHUNK_SIZE));
+  }
+
+  const querySnapshots = await Promise.all(
+    queryChunks.map((chunk) =>
+      getDocs(query(colRef, where(documentId(), "in", chunk)))
+    )
   );
   const halaqohToSantriIds = new Map<string, Set<string>>();
-  snapshots.forEach((snap) => {
-    if (!snap.exists()) return;
-    const halaqohId = snap.data().halaqohId as string | null | undefined;
-    if (!halaqohId) return;
-    const existing = halaqohToSantriIds.get(halaqohId) ?? new Set<string>();
-    existing.add(snap.id);
-    halaqohToSantriIds.set(halaqohId, existing);
-  });
+  for (const snap of querySnapshots) {
+    for (const d of snap.docs) {
+      const halaqohId = d.data().halaqohId as string | null | undefined;
+      if (!halaqohId) continue;
+      const existing = halaqohToSantriIds.get(halaqohId) ?? new Set<string>();
+      existing.add(d.id);
+      halaqohToSantriIds.set(halaqohId, existing);
+    }
+  }
 
   const CHUNK_SIZE = 450;
   for (let i = 0; i < ids.length; i += CHUNK_SIZE) {

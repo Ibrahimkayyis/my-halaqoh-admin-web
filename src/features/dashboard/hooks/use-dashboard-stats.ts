@@ -3,7 +3,6 @@ import {
   getSantriCount,
   getGuruCount,
   getHalaqohCount,
-  syncPublicStats,
 } from "@/lib/firestore/queries/dashboard.queries";
 
 export function useDashboardCounts() {
@@ -16,9 +15,6 @@ export function useDashboardCounts() {
         getHalaqohCount(),
       ]);
 
-      // Fire and forget background sync to public metadata for landing page
-      void syncPublicStats?.({ santri, guru, halaqoh });
-
       return {
         santri,
         guru,
@@ -26,6 +22,6 @@ export function useDashboardCounts() {
       };
     },
     // Cache for 5 minutes since these counts don't need real-time exactness on every render
-    staleTime: 5 * 60 * 1000, 
+    staleTime: 5 * 60 * 1000,
   });
 }

@@ -4,6 +4,8 @@ import { FirebaseError } from "firebase/app";
 import { signInWithIdentifier, signOutUser, mapFirebaseAuthError } from "@/lib/firebase/auth";
 import { getUserDoc } from "@/lib/firestore/queries/user.queries";
 import { useAuthStore } from "@/stores/auth.store";
+import { clearAppQueryCache } from "@/components/providers/query-provider";
+import { clearAllSharedListeners } from "@/lib/firestore/shared-listeners";
 
 export async function login(
   identifier: string,
@@ -44,6 +46,15 @@ export async function login(
 }
 
 export async function logout(): Promise<void> {
+  clearAllSharedListeners();
+  clearAppQueryCache();
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("myhalaqoh_dashboard_hafalan_cache_v1");
+    }
+  } catch {
+    // Ignore storage access errors
+  }
   await signOutUser();
   useAuthStore.getState().setUnauthenticated();
 }

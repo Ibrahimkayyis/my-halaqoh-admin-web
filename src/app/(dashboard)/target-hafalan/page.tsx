@@ -1,60 +1,58 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { PageContainer } from "@/components/layout/page-container";
 import { TargetTabView } from "@/features/target-hafalan/components/target-tab-view";
 import { useGetTargetHafalan, useUpdateGlobalTarget } from "@/features/target-hafalan/hooks/use-target-hafalan";
 import { RefreshCcw, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { collection, getDocs, writeBatch, doc } from "firebase/firestore";
+import { writeBatch, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
+
+const VALID_TARGET_IDS = new Set([
+  "7_Reguler",
+  "7_Takhassus",
+  "8_Reguler",
+  "8_Takhassus",
+  "9_Reguler",
+  "9_Takhassus",
+  "10_Reguler",
+  "10_Takhassus",
+  "11_Reguler",
+  "11_Takhassus",
+  "12_Reguler",
+  "12_Takhassus",
+]);
 
 export default function TargetHafalanPage() {
   const { t } = useTranslation(["targetHafalan", "common"]);
   const { data: targets = [], isLoading, isError, refetch } = useGetTargetHafalan();
   const updateMutation = useUpdateGlobalTarget();
+  const cleanupRanRef = useRef(false);
 
-  // Auto-cleanup legacy targetHafalan documents (e.g. "7_R") in the collection.
+  // Check already-loaded targets for any legacy document IDs (e.g. "7_R") without extra getDocs.
   useEffect(() => {
-    if (targets.length === 0) return;
+    if (cleanupRanRef.current || targets.length === 0) return;
+
+    const legacyDocs = targets.filter((item) => !VALID_TARGET_IDS.has(item.id));
+    cleanupRanRef.current = true;
+    if (legacyDocs.length === 0) return;
 
     const runCleanup = async () => {
       try {
-        const colRef = collection(db, "targetHafalan");
-        const snapshot = await getDocs(colRef);
-        
-        const validIds = new Set();
-        const classes = ["7", "8", "9", "10", "11", "12"];
-        const programs = ["Reguler", "Takhassus"];
-        classes.forEach(c => {
-          programs.forEach(p => {
-            validIds.add(`${c}_${p}`);
-          });
-        });
-
         const batch = writeBatch(db);
-        let hasDeleted = false;
-
-        snapshot.docs.forEach((d) => {
-          if (!validIds.has(d.id)) {
-            batch.delete(doc(db, "targetHafalan", d.id));
-            hasDeleted = true;
-            console.log(`Legacy document marked for deletion: ${d.id}`);
-          }
-        });
-
-        if (hasDeleted) {
-          await batch.commit();
-          console.log("Database successfully cleaned up of legacy targetHafalan documents.");
-          refetch(); // Reload data after deletion
+        for (const legacy of legacyDocs) {
+          batch.delete(doc(db, "targetHafalan", legacy.id));
         }
+        await batch.commit();
+        refetch();
       } catch (err) {
         console.error("Failed to run targetHafalan database cleanup:", err);
       }
     };
 
-    runCleanup();
+    void runCleanup();
   }, [targets, refetch]);
 
   // Find the current active config specifically from "7_Reguler"

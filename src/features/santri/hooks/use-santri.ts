@@ -19,10 +19,14 @@ export const SANTRI_QUERY_KEY = ["santri"];
 
 // ==================== READ ====================
 
-export function useGetSantri() {
+const MASTER_DATA_STALE_TIME = 15 * 60 * 1000; // 15 minutes
+
+export function useGetSantri(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: SANTRI_QUERY_KEY,
     queryFn: getAllSantri,
+    staleTime: MASTER_DATA_STALE_TIME,
+    enabled: options?.enabled ?? true,
   });
 }
 

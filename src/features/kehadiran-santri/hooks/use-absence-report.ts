@@ -28,9 +28,9 @@ export function useAbsenceReport(
   programFilter: "all" | "R" | "T" = "all",
   enabled: boolean = false
 ) {
-  const { data: guruList, isLoading: guruLoading } = useGetGuru();
-  const { data: halaqohList, isLoading: halaqohLoading } = useGetHalaqoh();
-  const { data: santriList, isLoading: santriLoading } = useGetSantri();
+  const { data: guruList, isLoading: guruLoading } = useGetGuru({ enabled });
+  const { data: halaqohList, isLoading: halaqohLoading } = useGetHalaqoh({ enabled });
+  const { data: santriList, isLoading: santriLoading } = useGetSantri({ enabled });
 
   const normalizedDates = useMemo(() => {
     if (!startDate || !endDate) return null;
@@ -44,9 +44,11 @@ export function useAbsenceReport(
   const startKey = normalizedDates ? toLocalDateStr(normalizedDates.start) : "";
   const endKey = normalizedDates ? toLocalDateStr(normalizedDates.end) : "";
 
+  // Program filtering happens client-side; exclude programFilter from queryKey so
+  // switching All/Reguler/Takhassus in the dialog reuses cached absensi without re-fetching.
   const queryKey = useMemo(
-    () => [...ABSENCE_REPORT_QUERY_KEY, startKey, endKey, programFilter],
-    [startKey, endKey, programFilter]
+    () => [...ABSENCE_REPORT_QUERY_KEY, startKey, endKey],
+    [startKey, endKey]
   );
 
   const {

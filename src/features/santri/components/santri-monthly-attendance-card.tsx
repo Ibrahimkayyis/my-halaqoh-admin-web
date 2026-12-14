@@ -35,7 +35,7 @@ export function SantriMonthlyAttendanceCard({
   santriNis,
 }: SantriAttendanceSectionProps) {
   const now = new Date();
-  const [filterType, setFilterType] = useState<AttendanceTimeFilter>("all");
+  const [filterType, setFilterType] = useState<AttendanceTimeFilter>("30days");
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
 

@@ -1,13 +1,8 @@
-import { useEffect, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  getAbsensiByDateRange,
-  subscribeAbsensiByDateRange,
-} from "@/lib/firestore/queries/kehadiran-santri.queries";
+import { useMemo } from "react";
+import { useDailyAbsensi } from "@/lib/firestore/hooks/use-daily-absensi";
 import { useGetGuru } from "@/features/guru/hooks/use-guru";
 import { useGetHalaqoh } from "@/features/halaqoh/hooks/use-halaqoh";
 import { useGetSantri } from "@/features/santri/hooks/use-santri";
-import type { SesiHalaqoh } from "@/features/kehadiran-guru/types/kehadiran-guru.types";
 import type {
   SantriAbsentItem,
   GroupedAbsentSantri,
@@ -20,56 +15,17 @@ export function useDashboardAbsentSantri(
   programType: "R" | "T",
   selectedDate: Date
 ) {
-  const queryClient = useQueryClient();
   const { data: guruList, isLoading: guruLoading } = useGetGuru();
   const { data: halaqohList, isLoading: halaqohLoading } = useGetHalaqoh();
   const { data: santriList, isLoading: santriLoading } = useGetSantri();
 
-  const { startDate, endDate } = useMemo(() => {
-    const start = new Date(selectedDate);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(selectedDate);
-    end.setHours(23, 59, 59, 999);
-    return { startDate: start, endDate: end };
-  }, [selectedDate]);
-
-  const dateKey = startDate.toISOString().split("T")[0];
-
-  const queryKey = useMemo(
-    () => [...DASHBOARD_ABSENT_QUERY_KEY, programType, dateKey],
-    [programType, dateKey]
-  );
-
+  // Shared daily absensi subscription/query across Reguler & Takhassus sections
   const {
-    data: absensiDocs,
+    absensiDocs,
     isLoading: absensiLoading,
     error,
     refetch,
-    // queryKey memuat dateKey yang menentukan startDate/endDate secara 1-ke-1.
-    // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  } = useQuery({
-    queryKey,
-    queryFn: () => getAbsensiByDateRange(startDate, endDate),
-    staleTime: Infinity,
-    enabled: !!guruList && !!halaqohList && !!santriList,
-  });
-
-  // Real-time Firestore Listener
-  useEffect(() => {
-    if (!guruList || !halaqohList || !santriList) return;
-
-    const unsubscribe = subscribeAbsensiByDateRange(
-      startDate,
-      endDate,
-      (data) => {
-        queryClient.setQueryData(queryKey, data);
-      }
-    );
-
-    return () => {
-      unsubscribe();
-    };
-  }, [queryClient, queryKey, startDate, endDate, guruList, halaqohList, santriList]);
+  } = useDailyAbsensi(selectedDate);
 
   const result = useMemo(() => {
     if (!guruList || !halaqohList || !santriList || !absensiDocs) return null;

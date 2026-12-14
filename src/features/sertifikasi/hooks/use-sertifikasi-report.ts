@@ -22,12 +22,12 @@ export function useSertifikasiReport(
     data: sertifikasiList = [],
     isLoading: sertifikasiLoading,
     error: sertifikasiError,
-  } = useGetSertifikasi();
+  } = useGetSertifikasi({ enabled });
   const {
     data: halaqohList = [],
     isLoading: halaqohLoading,
     error: halaqohError,
-  } = useGetHalaqoh();
+  } = useGetHalaqoh({ enabled });
 
   const isLoading = sertifikasiLoading || halaqohLoading;
 

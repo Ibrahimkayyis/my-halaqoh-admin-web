@@ -10,8 +10,9 @@ vi.mock("@/lib/firebase/config", () => ({
 }));
 
 vi.mock("firebase/firestore", () => ({
-  collection: vi.fn(),
+  collection: vi.fn((_db, col) => ({ col })),
   doc: vi.fn((_db, col, id) => ({ path: `${col}/${id}`, id })),
+  documentId: vi.fn(() => "__name__"),
   getDocs: vi.fn(),
   getDoc: vi.fn(),
   addDoc: vi.fn(),
@@ -22,9 +23,24 @@ vi.mock("firebase/firestore", () => ({
     update: mockBatchUpdate,
     commit: mockBatchCommit,
   })),
-  query: vi.fn(),
+  query: vi.fn((colRef, ...constraints) => ({ colRef, constraints })),
+  where: vi.fn((field, op, value) => ({ field, op, value })),
   orderBy: vi.fn(),
 }));
+
+function mockExistingSantriQuery(existingIds: Set<string>) {
+  vi.mocked(firestore.getDocs).mockImplementation(async (q: any) => {
+    const inConstraint = q?.constraints?.find((c: any) => c.op === "in");
+    const requestedIds: string[] = inConstraint?.value ?? [];
+    const docs = requestedIds
+      .filter((id) => existingIds.has(id))
+      .map((id) => ({
+        id,
+        ref: { path: `santri/${id}`, id },
+      }));
+    return { docs } as any;
+  });
+}
 
 describe("Halaqoh Firestore Queries (defensive batch updates)", () => {
   beforeEach(() => {
@@ -43,17 +59,13 @@ describe("Halaqoh Firestore Queries (defensive batch updates)", () => {
           data: () => ({ santriIds: ["s-deleted", "s-alive"] }),
         } as any;
       }
-      if (ref.path === "santri/s-deleted") {
-        return { exists: () => false, id: "s-deleted", ref } as any;
-      }
-      if (ref.path === "santri/s-alive") {
-        return { exists: () => true, id: "s-alive", ref } as any;
-      }
       return { exists: () => false, ref } as any;
     });
+    mockExistingSantriQuery(new Set(["s-alive"]));
 
     await deleteHalaqoh("h-1");
 
+    expect(firestore.getDocs).toHaveBeenCalledTimes(1);
     expect(mockBatchUpdate).toHaveBeenCalledTimes(1);
     expect(mockBatchUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ path: "santri/s-alive" }),
@@ -76,6 +88,7 @@ describe("Halaqoh Firestore Queries (defensive batch updates)", () => {
       }
       return { exists: () => false, ref } as any;
     });
+    mockExistingSantriQuery(new Set());
 
     await deleteHalaqoh("h-orphan");
 
@@ -95,14 +108,9 @@ describe("Halaqoh Firestore Queries (defensive batch updates)", () => {
           data: () => ({ santriIds: ["s-missing", "s-stay"] }),
         } as any;
       }
-      if (ref.path === "santri/s-missing") {
-        return { exists: () => false, id: "s-missing", ref } as any;
-      }
-      if (ref.path === "santri/s-new") {
-        return { exists: () => true, id: "s-new", ref } as any;
-      }
       return { exists: () => false, ref } as any;
     });
+    mockExistingSantriQuery(new Set(["s-new"]));
 
     await updateHalaqoh("h-2", {
       nama: "Halaqoh Updated",

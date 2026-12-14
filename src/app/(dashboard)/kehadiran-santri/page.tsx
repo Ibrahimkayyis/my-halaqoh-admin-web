@@ -78,11 +78,13 @@ export default function KehadiranSantriPage() {
 
       <AbsentSantriSection programType="T" titleKey="dashboard.takhassusTitle" />
 
-      {/* Report Generation Dialog */}
-      <AbsenceReportDialog
-        open={reportDialogOpen}
-        onOpenChange={setReportDialogOpen}
-      />
+      {/* Report Generation Dialog — conditionally mounted when open */}
+      {reportDialogOpen && (
+        <AbsenceReportDialog
+          open={reportDialogOpen}
+          onOpenChange={setReportDialogOpen}
+        />
+      )}
     </div>
   );
 }

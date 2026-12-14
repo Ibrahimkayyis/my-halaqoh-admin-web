@@ -1,8 +1,11 @@
 import {
   collection,
   doc,
+  query,
+  where,
   getDocs,
   getDoc,
+  getCountFromServer,
   updateDoc,
   serverTimestamp,
   Timestamp,
@@ -92,6 +95,17 @@ export function subscribeAllFeedback(
       onError?.(err);
     }
   );
+}
+
+/**
+ * Menghitung jumlah masukan berstatus 'open' secara hemat (1 aggregation read per 1.000 dokumen).
+ * Digunakan untuk badge notifikasi di Sidebar global tanpa membuka listener onSnapshot.
+ */
+export async function getOpenFeedbackCount(): Promise<number> {
+  const colRef = collection(db, FEEDBACK_COLLECTION);
+  const q = query(colRef, where("status", "==", "open"));
+  const snapshot = await getCountFromServer(q);
+  return snapshot.data().count;
 }
 
 /**

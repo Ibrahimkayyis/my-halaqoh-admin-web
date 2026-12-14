@@ -1,13 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useGetFeedbackList, useUpdateFeedback } from "../use-feedback";
+import {
+  useGetFeedbackList,
+  useOpenFeedbackCount,
+  useUpdateFeedback,
+} from "../use-feedback";
 import * as feedbackQueries from "@/lib/firestore/queries/feedback.queries";
+import { clearAllSharedListeners } from "@/lib/firestore/shared-listeners";
 import { toast } from "sonner";
 import React from "react";
 
 vi.mock("@/lib/firestore/queries/feedback.queries", () => ({
   getAllFeedback: vi.fn(),
+  getOpenFeedbackCount: vi.fn(),
   subscribeAllFeedback: vi.fn(() => vi.fn()),
   updateFeedbackStatusAndResponse: vi.fn(),
 }));
@@ -35,9 +41,10 @@ function createWrapper() {
 describe("Feedback Hooks (use-feedback)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearAllSharedListeners();
   });
 
-  it("useGetFeedbackList should fetch feedback list and subscribe to updates", async () => {
+  it("useGetFeedbackList should subscribe via shared onSnapshot without parallel getAllFeedback", async () => {
     const mockList = [
       {
         id: "fb-1",
@@ -48,9 +55,28 @@ describe("Feedback Hooks (use-feedback)", () => {
       },
     ];
 
-    vi.mocked(feedbackQueries.getAllFeedback).mockResolvedValueOnce(mockList as any);
+    vi.mocked(feedbackQueries.subscribeAllFeedback).mockImplementation((onData) => {
+      onData(mockList as any);
+      return vi.fn();
+    });
 
     const { result } = renderHook(() => useGetFeedbackList(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.data).toEqual(mockList);
+    });
+
+    expect(result.current.isLoading).toBe(false);
+    expect(feedbackQueries.subscribeAllFeedback).toHaveBeenCalledTimes(1);
+    expect(feedbackQueries.getAllFeedback).not.toHaveBeenCalled();
+  });
+
+  it("useOpenFeedbackCount should fetch lightweight open feedback count without opening onSnapshot", async () => {
+    vi.mocked(feedbackQueries.getOpenFeedbackCount).mockResolvedValueOnce(3);
+
+    const { result } = renderHook(() => useOpenFeedbackCount(), {
       wrapper: createWrapper(),
     });
 
@@ -58,8 +84,9 @@ describe("Feedback Hooks (use-feedback)", () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(result.current.data).toEqual(mockList);
-    expect(feedbackQueries.subscribeAllFeedback).toHaveBeenCalled();
+    expect(result.current.data).toBe(3);
+    expect(feedbackQueries.getOpenFeedbackCount).toHaveBeenCalledTimes(1);
+    expect(feedbackQueries.subscribeAllFeedback).not.toHaveBeenCalled();
   });
 
   it("useUpdateFeedback should call updateFeedbackStatusAndResponse and toast on success", async () => {

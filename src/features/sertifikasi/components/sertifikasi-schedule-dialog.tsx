@@ -71,8 +71,8 @@ export function SertifikasiScheduleDialog({
 }: SertifikasiScheduleDialogProps) {
   const { t } = useTranslation(["sertifikasi", "common"]);
   const approveMutation = useApproveSertifikasi();
-  const { data: pengujiList = [] } = useGetPengujiSertifikasi();
-  const { data: guruList = [] } = useGetGuru();
+  const { data: pengujiList = [] } = useGetPengujiSertifikasi({ enabled: open });
+  const { data: guruList = [] } = useGetGuru({ enabled: open });
 
   // Active examiners pool (normalized from Firestore or fallback to presets)
   const activeExaminers: Array<{

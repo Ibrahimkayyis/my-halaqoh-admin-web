@@ -1,13 +1,13 @@
-import { useEffect, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { doc, getDoc, collection, query, where, limit, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import {
-  getAbsensiByDateRange,
-  subscribeAbsensiByDateRange,
+  getAbsensiByHalaqohAndDateRange,
   getHafalanBySantriId,
   getSantriExtraTargetJuz,
 } from "@/lib/firestore/queries/kehadiran-santri.queries";
+import { toLocalDateKey } from "@/lib/firestore/hooks/use-daily-absensi";
 import { useGetTargetHafalan } from "@/features/target-hafalan/hooks/use-target-hafalan";
 import type { Santri } from "@/features/santri/types/santri.types";
 import type { Halaqoh } from "@/types/models/halaqoh.types";
@@ -302,8 +302,6 @@ export function useSantriFilteredAttendance(
   month: number = new Date().getMonth() + 1,
   year: number = new Date().getFullYear()
 ) {
-  const queryClient = useQueryClient();
-
   const { startDate, endDate, label } = useMemo(() => {
     const now = new Date();
     const end = new Date(now);
@@ -353,39 +351,23 @@ export function useSantriFilteredAttendance(
     return { startDate: start, endDate: end, label: lbl };
   }, [filterType, month, year]);
 
-  const startKey = startDate.toISOString().split("T")[0];
-  const endKey = endDate.toISOString().split("T")[0];
+  const startKey = toLocalDateKey(startDate);
+  const endKey = toLocalDateKey(endDate);
 
   const queryKey = useMemo(
     () => [...SANTRI_DETAIL_QUERY_KEY, "absensi", halaqohId, filterType, startKey, endKey],
     [halaqohId, filterType, startKey, endKey]
   );
 
+  // Scoped one-shot query filtered server-side by halaqohId (backed by composite index).
   // queryKey memuat startKey/endKey yang menentukan startDate/endDate secara 1-ke-1.
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
   const { data: absensiDocs = [], isLoading, isFetching } = useQuery({
     queryKey,
-    queryFn: () => getAbsensiByDateRange(startDate, endDate),
-    staleTime: Infinity,
+    queryFn: () => getAbsensiByHalaqohAndDateRange(halaqohId!, startDate, endDate),
+    staleTime: 5 * 60 * 1000,
     enabled: !!halaqohId,
   });
-
-  // Real-time Firestore Listener
-  useEffect(() => {
-    if (!halaqohId) return;
-
-    const unsubscribe = subscribeAbsensiByDateRange(
-      startDate,
-      endDate,
-      (data) => {
-        queryClient.setQueryData(queryKey, data);
-      }
-    );
-
-    return () => {
-      unsubscribe();
-    };
-  }, [queryClient, queryKey, startDate, endDate, halaqohId]);
 
   const attendanceStats = useMemo<SantriFilteredAttendanceStats>(() => {
     let hadirCount = 0;

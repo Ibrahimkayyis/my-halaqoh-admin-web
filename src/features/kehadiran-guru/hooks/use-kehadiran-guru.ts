@@ -1,9 +1,5 @@
-import { useEffect, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  getAbsensiByDateRange,
-  subscribeGuruAbsensiByDateRange,
-} from "@/lib/firestore/queries/kehadiran-guru.queries";
+import { useMemo } from "react";
+import { useDailyAbsensi } from "@/lib/firestore/hooks/use-daily-absensi";
 import { useGetGuru } from "@/features/guru/hooks/use-guru";
 import { useGetHalaqoh } from "@/features/halaqoh/hooks/use-halaqoh";
 import type {
@@ -134,55 +130,31 @@ export function useProgramKehadiranGuru(
   selectedDate: Date,
   selectedSession: SesiHalaqoh
 ) {
-  const queryClient = useQueryClient();
   const { data: guruList, isLoading: guruLoading } = useGetGuru();
   const { data: halaqohList, isLoading: halaqohLoading } = useGetHalaqoh();
 
-  const { startDate, endDate } = useMemo(() => {
-    const start = new Date(selectedDate);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(selectedDate);
-    end.setHours(23, 59, 59, 999);
-    return { startDate: start, endDate: end };
-  }, [selectedDate]);
-
-  const dateKey = startDate.toISOString().split("T")[0];
-
-  const queryKey = useMemo(
-    () => [...KEHADIRAN_GURU_QUERY_KEY, programType, dateKey],
-    [programType, dateKey]
-  );
-
+  // Shared daily absensi subscription/query across Reguler & Takhassus sections
   const {
-    data: absensiRecords,
+    absensiDocs,
     isLoading: absensiLoading,
     error: absensiError,
     refetch,
-    // queryKey memuat dateKey yang menentukan startDate/endDate secara 1-ke-1.
-    // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  } = useQuery({
-    queryKey,
-    queryFn: () => getAbsensiByDateRange(startDate, endDate),
-    staleTime: Infinity,
-    enabled: !!guruList && !!halaqohList,
-  });
+  } = useDailyAbsensi(selectedDate);
 
-  // Real-time Firestore Listener
-  useEffect(() => {
-    if (!guruList || !halaqohList) return;
-
-    const unsubscribe = subscribeGuruAbsensiByDateRange(
-      startDate,
-      endDate,
-      (data) => {
-        queryClient.setQueryData(queryKey, data);
-      }
-    );
-
-    return () => {
-      unsubscribe();
-    };
-  }, [queryClient, queryKey, startDate, endDate, guruList, halaqohList]);
+  const absensiRecords = useMemo<AbsensiRecord[] | undefined>(() => {
+    if (!absensiDocs) return undefined;
+    return absensiDocs.map((doc) => ({
+      id: doc.id,
+      halaqohId: doc.halaqohId,
+      guruId: doc.guruId,
+      tanggal: doc.tanggal,
+      sesi: doc.sesi,
+      createdAt: doc.createdAt,
+      isBadal: doc.isBadal,
+      badalGuruId: doc.badalGuruId,
+      badalGuruNama: doc.badalGuruNama,
+    }));
+  }, [absensiDocs]);
 
   const result = useMemo(() => {
     if (!guruList || !halaqohList || !absensiRecords) return null;

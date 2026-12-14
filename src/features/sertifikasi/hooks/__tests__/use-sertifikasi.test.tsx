@@ -11,6 +11,7 @@ import {
   useRemovePengujiSertifikasi,
 } from "../use-sertifikasi";
 import * as sertifikasiQueries from "@/lib/firestore/queries/sertifikasi.queries";
+import { clearAllSharedListeners } from "@/lib/firestore/shared-listeners";
 import { toast } from "sonner";
 import React from "react";
 
@@ -49,9 +50,10 @@ function createWrapper() {
 describe("Sertifikasi TanStack Query Hooks (use-sertifikasi)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearAllSharedListeners();
   });
 
-  it("useGetSertifikasi should fetch sertifikasi list", async () => {
+  it("useGetSertifikasi should subscribe via shared onSnapshot without parallel getAllSertifikasi", async () => {
     const mockList = [
       {
         id: "sert-1",
@@ -60,12 +62,17 @@ describe("Sertifikasi TanStack Query Hooks (use-sertifikasi)", () => {
         status: "pending",
       },
     ];
-    vi.mocked(sertifikasiQueries.getAllSertifikasi).mockResolvedValue(mockList as any);
+    vi.mocked(sertifikasiQueries.subscribeAllSertifikasi).mockImplementation((onData) => {
+      onData(mockList as any);
+      return vi.fn();
+    });
 
     const { result } = renderHook(() => useGetSertifikasi(), { wrapper: createWrapper() });
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual(mockList);
+    await waitFor(() => expect(result.current.data).toEqual(mockList));
+    expect(result.current.isLoading).toBe(false);
+    expect(sertifikasiQueries.subscribeAllSertifikasi).toHaveBeenCalledTimes(1);
+    expect(sertifikasiQueries.getAllSertifikasi).not.toHaveBeenCalled();
   });
 
   it("useApproveSertifikasi should call approveSertifikasi and show toast", async () => {
@@ -137,6 +144,7 @@ describe("Sertifikasi TanStack Query Hooks (use-sertifikasi)", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(mockPenguji);
+    expect(sertifikasiQueries.subscribePengujiSertifikasi).not.toHaveBeenCalled();
   });
 
   it("useAddPengujiSertifikasi should call addPengujiSertifikasi and show toast", async () => {

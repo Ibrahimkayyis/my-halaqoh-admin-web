@@ -37,8 +37,10 @@ export function KelolaPengujiDialog({
   onOpenChange,
 }: KelolaPengujiDialogProps) {
   const { t } = useTranslation(["sertifikasi", "common"]);
-  const { data: pengujiList = [], isLoading: isPengujiLoading } = useGetPengujiSertifikasi();
-  const { data: guruList = [] } = useGetGuru();
+  const { data: pengujiList = [], isLoading: isPengujiLoading } = useGetPengujiSertifikasi({
+    enabled: open,
+  });
+  const { data: guruList = [] } = useGetGuru({ enabled: open });
 
   const addMutation = useAddPengujiSertifikasi();
   const removeMutation = useRemovePengujiSertifikasi();

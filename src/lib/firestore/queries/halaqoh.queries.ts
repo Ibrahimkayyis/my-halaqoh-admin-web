@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  documentId,
   getDocs,
   getDoc,
   addDoc,
@@ -9,6 +10,7 @@ import {
   serverTimestamp,
   writeBatch,
   query,
+  where,
   orderBy,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
@@ -35,15 +37,26 @@ function toHalaqoh(id: string, data: Record<string, any>): Halaqoh {
 
 /**
  * Resolves a list of document IDs down to refs that currently exist in Firestore
+ * using chunked `documentId() in [...]` queries (max 30 IDs per query) instead of N+1 `getDoc` calls,
  * so `writeBatch.update` never fails atomically on already-deleted documents.
  */
 async function getExistingDocRefs(collectionPath: string, ids: string[]) {
   const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
   if (uniqueIds.length === 0) return [];
+
+  const CHUNK_SIZE = 30;
+  const chunks: string[][] = [];
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    chunks.push(uniqueIds.slice(i, i + CHUNK_SIZE));
+  }
+
+  const colRef = collection(db, collectionPath);
   const snapshots = await Promise.all(
-    uniqueIds.map((docId) => getDoc(doc(db, collectionPath, docId)))
+    chunks.map((chunk) =>
+      getDocs(query(colRef, where(documentId(), "in", chunk)))
+    )
   );
-  return snapshots.filter((snap) => snap.exists()).map((snap) => snap.ref);
+  return snapshots.flatMap((snap) => snap.docs.map((d) => d.ref));
 }
 
 // ==================== READ ====================

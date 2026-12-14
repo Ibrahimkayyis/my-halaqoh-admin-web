@@ -292,40 +292,52 @@ export default function SertifikasiTahfidzPage() {
         onDetail={handleDetailClick}
       />
 
-      {/* Dialogs */}
-      <SertifikasiScheduleDialog
-        open={scheduleOpen}
-        onOpenChange={setScheduleOpen}
-        item={selectedItem}
-      />
+      {/* Dialogs — conditionally mounted to avoid eager listeners & queries when closed */}
+      {scheduleOpen && (
+        <SertifikasiScheduleDialog
+          open={scheduleOpen}
+          onOpenChange={setScheduleOpen}
+          item={selectedItem}
+        />
+      )}
 
-      <SertifikasiRejectDialog
-        open={rejectOpen}
-        onOpenChange={setRejectOpen}
-        item={selectedItem}
-      />
+      {rejectOpen && (
+        <SertifikasiRejectDialog
+          open={rejectOpen}
+          onOpenChange={setRejectOpen}
+          item={selectedItem}
+        />
+      )}
 
-      <SertifikasiGradingDialog
-        open={gradingOpen}
-        onOpenChange={setGradingOpen}
-        item={selectedItem}
-      />
+      {gradingOpen && (
+        <SertifikasiGradingDialog
+          open={gradingOpen}
+          onOpenChange={setGradingOpen}
+          item={selectedItem}
+        />
+      )}
 
-      <SertifikasiDetailDialog
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        item={selectedItem}
-      />
+      {detailOpen && (
+        <SertifikasiDetailDialog
+          open={detailOpen}
+          onOpenChange={setDetailOpen}
+          item={selectedItem}
+        />
+      )}
 
-      <KelolaPengujiDialog
-        open={managePengujiOpen}
-        onOpenChange={setManagePengujiOpen}
-      />
+      {managePengujiOpen && (
+        <KelolaPengujiDialog
+          open={managePengujiOpen}
+          onOpenChange={setManagePengujiOpen}
+        />
+      )}
 
-      <SertifikasiReportDialog
-        open={reportDialogOpen}
-        onOpenChange={setReportDialogOpen}
-      />
+      {reportDialogOpen && (
+        <SertifikasiReportDialog
+          open={reportDialogOpen}
+          onOpenChange={setReportDialogOpen}
+        />
+      )}
     </PageContainer>
   );
 }
