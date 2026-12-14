@@ -88,4 +88,43 @@ describe("SertifikasiGradingDialog Component", () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
   });
+
+  it("should allow clearing default score 80 without snapping back and accept a new score", async () => {
+    renderWithProviders(
+      <SertifikasiGradingDialog open={true} onOpenChange={vi.fn()} item={mockItem} />
+    );
+
+    const nilaiInput = screen.getByPlaceholderText(/1 - 100/i) as HTMLInputElement;
+    expect(nilaiInput.value).toBe("80");
+
+    // Clear the input completely
+    fireEvent.change(nilaiInput, { target: { value: "" } });
+    expect(nilaiInput.value).toBe("");
+
+    // Type a new score from empty
+    fireEvent.change(nilaiInput, { target: { value: "92" } });
+    expect(nilaiInput.value).toBe("92");
+
+    await waitFor(() => {
+      expect(screen.getByText("Mumtaz (Istimewa)")).toBeInTheDocument();
+    });
+  });
+
+  it("should show validation error when submitting with an empty score", async () => {
+    renderWithProviders(
+      <SertifikasiGradingDialog open={true} onOpenChange={vi.fn()} item={mockItem} />
+    );
+
+    const nilaiInput = screen.getByPlaceholderText(/1 - 100/i) as HTMLInputElement;
+    fireEvent.change(nilaiInput, { target: { value: "" } });
+    expect(nilaiInput.value).toBe("");
+
+    const submitBtn = screen.getByRole("button", { name: /Simpan Hasil Ujian|Save Exam Results/i });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText("Nilai ujian wajib diisi")).toBeInTheDocument();
+    });
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
 });

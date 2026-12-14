@@ -9,6 +9,13 @@
     "halaqoh": "Halaqoh",
     "wali": "Wali Santri",
     "waliPhone": "No. Wali",
+    "juzCompleted": "Juz Tercapai",
+    "progress": "Progress",
+    "status": "Status",
+    "achievedBadge": "Tercapai",
+    "notAchievedBadge": "Belum",
+    "viewDetail": "Lihat Detail",
+    "resetPassword": "Reset Password",
     "actions": "Aksi",
     "searchPlaceholder": "Cari Santri berdasarkan Nama atau NIS...",
     "empty": "Belum ada data santri.",
@@ -19,7 +26,12 @@
     "showActive": "Tampilkan Santri Aktif",
     "activeOnly": "Santri Aktif",
     "alumniOnly": "Alumni",
-    "showingCount": "Menampilkan {{filteredCount}} dari {{totalCount}} Santri"
+    "showingCount": "Menampilkan {{filteredCount}} dari {{totalCount}} Santri",
+    "allStatus": "Semua Status",
+    "statusLabel": "Status",
+    "statusAchieved": "Tercapai",
+    "statusNotAchieved": "Belum Tercapai",
+    "cohortSummary": "Tercapai: {{achieved}}/{{total}} ({{percentage}}%)"
   },
   "form": {
     "addTitle": "Tambah Santri Baru",

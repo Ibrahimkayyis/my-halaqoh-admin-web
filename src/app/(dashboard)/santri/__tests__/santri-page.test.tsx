@@ -3,8 +3,21 @@ import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/test-utils";
 import SantriPage from "../page";
 import * as santriHooks from "@/features/santri/hooks/use-santri";
+import * as useSantriHafalanHook from "@/features/santri/hooks/use-santri-hafalan-summaries";
 import * as useKelasHook from "@/features/kelas-program/hooks/use-kelas";
 import * as useProgramHook from "@/features/kelas-program/hooks/use-program";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+vi.mock("@/features/santri/hooks/use-santri-hafalan-summaries", () => ({
+  useSantriHafalanProgressMap: vi.fn(() => ({
+    progressMap: new Map(),
+    isLoading: false,
+    isError: false,
+  })),
+}));
 
 vi.mock("@/features/santri/hooks/use-santri", () => ({
   useGetSantri: vi.fn(),
@@ -29,6 +42,11 @@ describe("SantriPage Integration Test", () => {
   beforeEach(() => {
     vi.mocked(useKelasHook.useGetKelas).mockReturnValue({ data: [], isLoading: false } as any);
     vi.mocked(useProgramHook.useGetProgram).mockReturnValue({ data: [], isLoading: false } as any);
+    vi.mocked(useSantriHafalanHook.useSantriHafalanProgressMap).mockReturnValue({
+      progressMap: new Map(),
+      isLoading: false,
+      isError: false,
+    });
   });
 
   it("should render page header, promote button, student table, and bulk delete FAB", () => {

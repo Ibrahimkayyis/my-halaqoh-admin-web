@@ -9,6 +9,13 @@
     "halaqoh": "Halaqoh",
     "wali": "Guardian",
     "waliPhone": "Guardian Phone",
+    "juzCompleted": "Juz Completed",
+    "progress": "Progress",
+    "status": "Status",
+    "achievedBadge": "Achieved",
+    "notAchievedBadge": "In Progress",
+    "viewDetail": "View Details",
+    "resetPassword": "Reset Password",
     "actions": "Actions",
     "searchPlaceholder": "Search student by Name or NIS...",
     "empty": "No student data available.",
@@ -19,7 +26,12 @@
     "showActive": "Show Active Students",
     "activeOnly": "Active Students",
     "alumniOnly": "Alumni",
-    "showingCount": "Showing {{filteredCount}} of {{totalCount}} Students"
+    "showingCount": "Showing {{filteredCount}} of {{totalCount}} Students",
+    "allStatus": "All Status",
+    "statusLabel": "Status",
+    "statusAchieved": "Achieved",
+    "statusNotAchieved": "Not Achieved",
+    "cohortSummary": "Achieved: {{achieved}}/{{total}} ({{percentage}}%)"
   },
   "form": {
     "addTitle": "Add New Student",

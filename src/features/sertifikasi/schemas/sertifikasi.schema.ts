@@ -21,7 +21,7 @@ export type RejectFormValues = z.infer<typeof RejectFormSchema>;
 // Schema for Grading & Submitting Exam Results (scheduled -> passed / failed)
 export const GradingFormSchema = z.object({
   nilai: z
-    .number()
+    .number({ error: "Nilai ujian wajib diisi" })
     .int("Nilai harus berupa bilangan bulat")
     .min(1, "Nilai minimal 1")
     .max(100, "Nilai maksimal 100"),

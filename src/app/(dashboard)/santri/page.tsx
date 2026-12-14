@@ -5,7 +5,10 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { isValidAuthUid } from "@/lib/utils/auth-uid";
 import { PageContainer } from "@/components/layout/page-container";
-import { SantriFilterBar } from "@/features/santri/components/santri-filter-bar";
+import {
+  SantriFilterBar,
+  type SantriTargetStatusFilter,
+} from "@/features/santri/components/santri-filter-bar";
 import { SantriTable } from "@/features/santri/components/santri-table";
 import { SantriFormDialog } from "@/features/santri/components/santri-form-dialog";
 import { SantriBulkDialog } from "@/features/santri/components/santri-bulk-dialog";
@@ -13,6 +16,10 @@ import { KenaikanKelasDialog } from "@/features/santri/components/kenaikan-kelas
 import { SantriDeleteDialog } from "@/features/santri/components/santri-delete-dialog";
 import { SantriBulkDeleteDialog } from "@/features/santri/components/santri-bulk-delete-dialog";
 import { BulkActionFab } from "@/components/ui/bulk-action-fab";
+import {
+  TablePagination,
+  DEFAULT_TABLE_PAGE_SIZE,
+} from "@/components/ui/table-pagination";
 import { Button } from "@/components/ui/button";
 import { ChevronUp, Plus, FileUp, PenSquare } from "lucide-react";
 import {
@@ -28,6 +35,7 @@ import {
   useBulkDeleteSantri,
   useResetPassword 
 } from "@/features/santri/hooks/use-santri";
+import { useSantriHafalanProgressMap } from "@/features/santri/hooks/use-santri-hafalan-summaries";
 import type { Santri } from "@/features/santri/types/santri.types";
 
 export default function SantriPage() {
@@ -48,10 +56,13 @@ export default function SantriPage() {
   const [search, setSearch] = useState("");
   const [selectedKelas, setSelectedKelas] = useState("semua");
   const [selectedProgram, setSelectedProgram] = useState("semua");
+  const [selectedStatus, setSelectedStatus] = useState<SantriTargetStatusFilter>("semua");
   const [showAlumni, setShowAlumni] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Queries & Mutations
   const { data: santriList = [], isLoading } = useGetSantri();
+  const { progressMap, isLoading: progressLoading } = useSantriHafalanProgressMap(santriList);
   const deleteMutation = useDeleteSantri();
   const bulkDeleteMutation = useBulkDeleteSantri();
   const resetPasswordMutation = useResetPassword();
@@ -126,8 +137,36 @@ export default function SantriPage() {
     }
   };
 
-  // Client-side filtering logic
-  const filteredSantri = useMemo(() => {
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    setCurrentPage(1);
+  };
+
+  const handleKelasChange = (val: string) => {
+    setSelectedKelas(val);
+    setCurrentPage(1);
+  };
+
+  const handleProgramChange = (val: string) => {
+    setSelectedProgram(val);
+    setCurrentPage(1);
+  };
+
+  const handleStatusChange = (val: SantriTargetStatusFilter) => {
+    setSelectedStatus(val);
+    setCurrentPage(1);
+  };
+
+  const handleToggleAlumni = (nextShowAlumni: boolean) => {
+    setShowAlumni(nextShowAlumni);
+    setCurrentPage(1);
+    if (nextShowAlumni) {
+      setSelectedStatus("semua");
+    }
+  };
+
+  // Client-side filtering logic (before status filter, used for cohort summary)
+  const cohortFilteredSantri = useMemo(() => {
     return santriList.filter((santri) => {
       // 1. Filter by Alumni status (mutually exclusive view, same as mobile)
       if (showAlumni) {
@@ -157,6 +196,49 @@ export default function SantriPage() {
       return true;
     });
   }, [santriList, search, selectedKelas, selectedProgram, showAlumni]);
+
+  // Cohort achievement summary for the current kelas/program/search filter
+  const achievementSummary = useMemo(() => {
+    if (showAlumni || progressLoading) return null;
+    let targetCount = 0;
+    let achievedCount = 0;
+    for (const s of cohortFilteredSantri) {
+      const p = progressMap.get(s.id);
+      if (p?.hasTarget) {
+        targetCount++;
+        if (p.isAchieved) achievedCount++;
+      }
+    }
+    if (targetCount === 0) return null;
+    return {
+      achievedCount,
+      targetCount,
+      percentage: Math.round((achievedCount / targetCount) * 100),
+    };
+  }, [cohortFilteredSantri, progressMap, progressLoading, showAlumni]);
+
+  // Final filtered list including Target Status filter
+  const filteredSantri = useMemo(() => {
+    if (showAlumni || selectedStatus === "semua") {
+      return cohortFilteredSantri;
+    }
+    return cohortFilteredSantri.filter((santri) => {
+      const p = progressMap.get(santri.id);
+      if (!p?.hasTarget) return false;
+      return selectedStatus === "achieved" ? p.isAchieved : !p.isAchieved;
+    });
+  }, [cohortFilteredSantri, selectedStatus, progressMap, showAlumni]);
+
+  // Pagination (max 25 rows per page)
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredSantri.length / DEFAULT_TABLE_PAGE_SIZE)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedSantri = useMemo(() => {
+    const startIdx = (safePage - 1) * DEFAULT_TABLE_PAGE_SIZE;
+    return filteredSantri.slice(startIdx, startIdx + DEFAULT_TABLE_PAGE_SIZE);
+  }, [filteredSantri, safePage]);
 
   // List of active (non-alumni) santri to pass to promotion wizard
   const activeSantriList = useMemo(() => {
@@ -208,20 +290,25 @@ export default function SantriPage() {
 
       <SantriFilterBar 
         search={search}
-        setSearch={setSearch}
+        setSearch={handleSearchChange}
         selectedKelas={selectedKelas}
-        setSelectedKelas={setSelectedKelas}
+        setSelectedKelas={handleKelasChange}
         selectedProgram={selectedProgram}
-        setSelectedProgram={setSelectedProgram}
+        setSelectedProgram={handleProgramChange}
+        selectedStatus={selectedStatus}
+        setSelectedStatus={handleStatusChange}
         showAlumni={showAlumni}
-        setShowAlumni={setShowAlumni}
+        setShowAlumni={handleToggleAlumni}
         filteredCount={filteredSantri.length}
         totalCount={santriList.filter(s => showAlumni ? s.isAlumni : !s.isAlumni).length}
+        achievementSummary={achievementSummary}
       />
       
       <SantriTable 
-        data={filteredSantri} 
+        data={paginatedSantri} 
         isLoading={isLoading}
+        progressMap={progressMap}
+        isProgressLoading={progressLoading}
         onEdit={handleOpenForm}
         onDelete={handleDeleteClick}
         onResetPassword={handleResetPassword}
@@ -230,6 +317,16 @@ export default function SantriPage() {
         onToggleSelect={handleToggleSelect}
         onToggleSelectAll={handleToggleSelectAll}
       />
+
+      {!isLoading && (
+        <TablePagination
+          currentPage={safePage}
+          totalItems={filteredSantri.length}
+          pageSize={DEFAULT_TABLE_PAGE_SIZE}
+          onPageChange={setCurrentPage}
+          itemLabel="santri"
+        />
+      )}
 
       <SantriFormDialog 
         open={formOpen} 

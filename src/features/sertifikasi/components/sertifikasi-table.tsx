@@ -11,8 +11,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Eye,
   CheckCircle2,
@@ -23,6 +29,7 @@ import {
   Check,
   X,
   Award,
+  MoreHorizontal,
 } from "lucide-react";
 import type {
   SertifikasiTahfidz,
@@ -163,13 +170,15 @@ export function SertifikasiTable({
       <Table className="w-full">
         <TableHeader className="hidden md:table-header-group">
           <TableRow>
-            <TableHead>{t("sertifikasi:table.santri", "Santri")}</TableHead>
-            <TableHead className="w-[120px]">{t("sertifikasi:table.kelas", "Kelas")}</TableHead>
-            <TableHead className="w-[100px]">{t("sertifikasi:table.juz", "Juz")}</TableHead>
-            <TableHead>{t("sertifikasi:table.guru", "Guru Pengampu")}</TableHead>
-            <TableHead className="w-[180px]">{t("sertifikasi:table.status", "Status")}</TableHead>
-            <TableHead className="w-[130px]">{t("sertifikasi:table.tanggal", "Tanggal")}</TableHead>
-            <TableHead className="text-right w-[190px]">{t("sertifikasi:table.actions", "Aksi")}</TableHead>
+            <TableHead className="min-w-[170px] px-3">{t("sertifikasi:table.santri", "Santri")}</TableHead>
+            <TableHead className="w-[92px] px-3">{t("sertifikasi:table.kelas", "Kelas")}</TableHead>
+            <TableHead className="w-[78px] px-3">{t("sertifikasi:table.juz", "Juz")}</TableHead>
+            <TableHead className="min-w-[165px] px-3">{t("sertifikasi:table.guru", "Guru Pengampu")}</TableHead>
+            <TableHead className="w-[140px] px-3">{t("sertifikasi:table.status", "Status")}</TableHead>
+            <TableHead className="w-[110px] px-3">{t("sertifikasi:table.tanggal", "Tanggal")}</TableHead>
+            <TableHead className="text-right w-[64px] px-3">
+              {t("sertifikasi:table.actions", "Aksi")}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody className="grid grid-cols-1 gap-3.5 p-1 sm:p-2 md:table-row-group md:p-0 md:gap-0">
@@ -185,23 +194,23 @@ export function SertifikasiTable({
             return (
               <TableRow
                 key={item.id}
-                className="flex flex-col p-4 rounded-xl border border-border/60 bg-card shadow-xs transition-all space-y-3 hover:border-border/90 md:table-row md:p-0 md:rounded-none md:border-0 md:border-b md:border-border/40 md:bg-transparent md:shadow-none md:space-y-0 md:hover:bg-muted/30"
+                className="group flex flex-col p-4 rounded-xl border border-border/60 bg-card shadow-xs transition-all space-y-3 hover:border-border/90 md:table-row md:p-0 md:rounded-none md:border-0 md:border-b md:border-border/40 md:bg-transparent md:shadow-none md:space-y-0 md:hover:bg-muted/30"
               >
-                {/* Santri Name + NIS */}
-                <TableCell className="p-0 md:px-4 md:py-3.5 flex items-start justify-between gap-2 md:table-cell">
-                  <div className="flex flex-col">
+                {/* Santri Name + NIS — wraps cleanly without truncating */}
+                <TableCell className="p-0 md:px-3 md:py-3 flex items-start justify-between gap-2 md:table-cell md:whitespace-normal md:max-w-[240px]">
+                  <div className="flex flex-col min-w-0">
                     <Link
                       href={`/santri/${item.santriId}?from=/sertifikasi-tahfidz`}
-                      className="font-semibold text-foreground hover:text-primary hover:underline transition-colors text-sm"
+                      className="font-semibold text-foreground hover:text-primary hover:underline transition-colors text-xs sm:text-sm leading-snug break-words"
                     >
                       {item.santriNama}
                     </Link>
-                    <span className="text-xs text-muted-foreground">NIS: {item.nis}</span>
+                    <span className="text-[11px] text-muted-foreground font-mono">NIS: {item.nis}</span>
                   </div>
                 </TableCell>
 
                 {/* Kelas & Program */}
-                <TableCell className="p-0 md:px-4 md:py-3.5 flex items-center justify-between text-xs md:table-cell">
+                <TableCell className="p-0 md:px-3 md:py-3 flex items-center justify-between text-xs md:table-cell whitespace-nowrap">
                   <span className="text-muted-foreground md:hidden">{t("sertifikasi:table.kelas", "Kelas")}:</span>
                   <div className="flex flex-col md:inline-flex text-right md:text-left">
                     <span className="font-medium text-foreground text-xs">Kelas {item.kelas}</span>
@@ -210,95 +219,92 @@ export function SertifikasiTable({
                 </TableCell>
 
                 {/* Juz Target */}
-                <TableCell className="p-0 md:px-4 md:py-3.5 flex items-center justify-between text-xs md:table-cell">
+                <TableCell className="p-0 md:px-3 md:py-3 flex items-center justify-between text-xs md:table-cell whitespace-nowrap">
                   <span className="text-muted-foreground md:hidden">{t("sertifikasi:table.juz", "Juz")}:</span>
                   <Badge variant="secondary" className="font-bold text-xs bg-primary/10 text-primary border-none">
                     Juz {item.juz}
                   </Badge>
                 </TableCell>
 
-                {/* Guru Pengampu & Halaqoh */}
-                <TableCell className="p-0 md:px-4 md:py-3.5 flex items-center justify-between text-xs md:table-cell">
-                  <span className="text-muted-foreground md:hidden">{t("sertifikasi:table.guru", "Guru Pengampu")}:</span>
-                  <div className="flex flex-col md:inline-flex text-right md:text-left">
-                    <span className="font-medium text-foreground text-xs">{item.guruNama}</span>
-                    <span className="text-[11px] text-muted-foreground">{item.halaqohNama}</span>
+                {/* Guru Pengampu & Halaqoh — wraps cleanly without pushing action column off-screen */}
+                <TableCell className="p-0 md:px-3 md:py-3 flex items-center justify-between text-xs md:table-cell md:whitespace-normal md:max-w-[230px]">
+                  <span className="text-muted-foreground md:hidden shrink-0 mr-2">{t("sertifikasi:table.guru", "Guru Pengampu")}:</span>
+                  <div className="flex flex-col md:inline-flex text-right md:text-left min-w-0">
+                    <span className="font-medium text-foreground text-xs leading-snug break-words">{item.guruNama}</span>
+                    <span className="text-[11px] text-muted-foreground leading-snug break-words">{item.halaqohNama}</span>
                   </div>
                 </TableCell>
 
                 {/* Status Badge */}
-                <TableCell className="p-0 md:px-4 md:py-3.5 flex items-center justify-between text-xs md:table-cell">
+                <TableCell className="p-0 md:px-3 md:py-3 flex items-center justify-between text-xs md:table-cell whitespace-nowrap">
                   <span className="text-muted-foreground md:hidden">{t("sertifikasi:table.status", "Status")}:</span>
                   {renderStatusBadge(item.status)}
                 </TableCell>
 
                 {/* Date */}
-                <TableCell className="p-0 md:px-4 md:py-3.5 flex items-center justify-between text-xs md:table-cell">
+                <TableCell className="p-0 md:px-3 md:py-3 flex items-center justify-between text-xs md:table-cell whitespace-nowrap">
                   <span className="text-muted-foreground md:hidden">{t("sertifikasi:table.tanggal", "Tanggal")}:</span>
                   <span className="text-xs text-muted-foreground">{dateDisplay}</span>
                 </TableCell>
 
-                {/* Actions */}
-                <TableCell className="p-0 pt-2.5 mt-1 border-t border-border/40 md:border-t-0 md:p-0 md:px-4 md:py-3.5 md:table-cell md:text-right">
-                  <div className="flex items-center justify-end gap-2 md:gap-1.5 w-full">
-                    {/* Status Pending Actions */}
-                    {item.status === "pending" && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onApprove(item)}
-                          className="flex-1 sm:flex-initial h-9 sm:h-8 px-3 sm:px-2.5 gap-1.5 sm:gap-1 text-xs text-primary border-primary/30 hover:bg-primary/10 hover:text-primary cursor-pointer font-medium"
-                          title="Setujui & Jadwalkan"
-                          aria-label={`Setujui pengajuan ${item.santriNama}`}
-                        >
-                          <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                          <span>Setujui</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onReject(item)}
-                          className="flex-1 sm:flex-initial h-9 sm:h-8 px-3 sm:px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                          title="Tolak Pengajuan"
-                          aria-label={`Tolak pengajuan ${item.santriNama}`}
-                        >
-                          <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                          <span>Tolak</span>
-                        </Button>
-                      </>
-                    )}
-
-                    {/* Status Scheduled Action */}
-                    {item.status === "scheduled" && (
-                      <Button
-                        type="button"
-                        variant="default"
-                        size="sm"
-                        onClick={() => onGrade(item)}
-                        className="flex-1 sm:flex-initial h-9 sm:h-8 px-3 sm:px-2.5 gap-1.5 text-xs cursor-pointer font-medium shadow-xs"
-                        title="Input Nilai & Hasil Ujian"
-                        aria-label={`Input nilai ujian ${item.santriNama}`}
+                {/* Actions — compact 3-dots horizontal dropdown menu */}
+                <TableCell className="p-0 pt-2.5 mt-1 border-t border-border/40 md:border-t-0 md:p-0 md:px-3 md:py-3 flex items-center justify-between md:table-cell md:text-right md:w-[64px]">
+                  <span className="text-xs text-muted-foreground md:hidden">
+                    {t("sertifikasi:table.actions", "Aksi")}:
+                  </span>
+                  <div className="flex items-center justify-end">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        aria-label={`Aksi untuk ${item.santriNama}`}
+                        title={t("sertifikasi:table.actions", "Aksi")}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <ClipboardCheck className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                        <span>Input Nilai</span>
-                      </Button>
-                    )}
+                        <MoreHorizontal className="h-4 w-4" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-52">
+                        {item.status === "pending" && (
+                          <>
+                            <DropdownMenuItem
+                              onClick={() => onApprove(item)}
+                              className="cursor-pointer gap-2 text-xs sm:text-sm text-primary focus:text-primary font-medium"
+                            >
+                              <Check className="w-4 h-4 text-primary" />
+                              <span>Setujui &amp; Jadwalkan</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onClick={() => onReject(item)}
+                              className="cursor-pointer gap-2 text-xs sm:text-sm"
+                            >
+                              <X className="w-4 h-4" />
+                              <span>Tolak Pengajuan</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                          </>
+                        )}
 
-                    {/* Detail Button (Always Available) */}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onDetail(item)}
-                      className="h-9 w-9 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
-                      title="Lihat Rincian"
-                      aria-label={`Lihat rincian ${item.santriNama}`}
-                    >
-                      <Eye className="w-4 h-4" />
-                    </Button>
+                        {item.status === "scheduled" && (
+                          <>
+                            <DropdownMenuItem
+                              onClick={() => onGrade(item)}
+                              className="cursor-pointer gap-2 text-xs sm:text-sm text-primary focus:text-primary font-medium"
+                            >
+                              <ClipboardCheck className="w-4 h-4 text-primary" />
+                              <span>Input Nilai</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                          </>
+                        )}
+
+                        <DropdownMenuItem
+                          onClick={() => onDetail(item)}
+                          className="cursor-pointer gap-2 text-xs sm:text-sm"
+                        >
+                          <Eye className="w-4 h-4 text-muted-foreground" />
+                          <span>Lihat Rincian</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </TableCell>
               </TableRow>

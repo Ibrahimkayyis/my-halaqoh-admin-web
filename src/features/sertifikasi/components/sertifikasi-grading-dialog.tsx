@@ -61,9 +61,13 @@ export function SertifikasiGradingDialog({
   });
 
   const watchedNilai = useWatch({ control, name: "nilai" });
+  const numericNilai =
+    typeof watchedNilai === "number" && !Number.isNaN(watchedNilai)
+      ? watchedNilai
+      : null;
   const livePredikat =
-    typeof watchedNilai === "number" && !isNaN(watchedNilai) && watchedNilai > 0
-      ? calculatePredikat(watchedNilai)
+    numericNilai !== null && numericNilai > 0
+      ? calculatePredikat(numericNilai)
       : "-";
 
   useEffect(() => {
@@ -74,7 +78,10 @@ export function SertifikasiGradingDialog({
         catatanPenguji: item.catatanPenguji ?? "",
       });
     }
-  }, [open, item, reset]);
+    // Reset only when dialog opens or switches to a different item ID so realtime
+    // onSnapshot updates do not overwrite unsaved grading input while typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, item?.id, reset]);
 
   const onSubmit = async (values: GradingFormValues) => {
     if (!item) return;
@@ -165,11 +172,16 @@ export function SertifikasiGradingDialog({
                       pattern="[0-9]*"
                       placeholder="1 - 100"
                       className="bg-surface h-9 text-base font-semibold"
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
                       value={field.value !== undefined && field.value !== null ? String(field.value) : ""}
                       onChange={(e) => {
                         const digitsOnly = e.target.value.replace(/[^0-9]/g, "");
                         if (digitsOnly === "") {
-                          field.onChange(undefined as unknown as number);
+                          // Use empty string (not undefined) so react-hook-form does NOT
+                          // fall back to defaultValues.nilai (80) when user clears the input.
+                          field.onChange("" as unknown as number);
                           return;
                         }
                         const num = parseInt(digitsOnly, 10);
@@ -197,9 +209,11 @@ export function SertifikasiGradingDialog({
                 <div
                   className={cn(
                     "min-h-9 px-3 py-1.5 rounded-md border flex items-center gap-1.5 text-xs font-semibold whitespace-normal leading-snug break-words",
-                    watchedNilai >= 80
+                    numericNilai === null
+                      ? "bg-muted/50 text-muted-foreground border-border/60"
+                      : numericNilai >= 80
                       ? "bg-success/10 text-success border-success/20"
-                      : watchedNilai >= 60
+                      : numericNilai >= 60
                       ? "bg-warning/10 text-warning border-warning/20"
                       : "bg-destructive/10 text-destructive border-destructive/20"
                   )}

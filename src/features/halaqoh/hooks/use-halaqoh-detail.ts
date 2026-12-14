@@ -55,6 +55,9 @@ export interface SantriHafalanAchievement {
   kelas: string;
   completedJuzCount: number;
   formattedCompletedJuzCount: string;
+  extraJuzCompleted: number;
+  formattedExtraJuzCompleted: string;
+  hasExceededTarget: boolean;
   targetJuz: number;
   formattedTargetJuz: string;
   progressPercentage: number;
@@ -425,8 +428,11 @@ export function useHalaqohHafalanAchievement(
         nama: m.nama,
         nis: m.nis,
         kelas: m.kelas,
-        completedJuzCount: summary.juzCompleted,
-        formattedCompletedJuzCount: summary.formattedJuzCompleted,
+        completedJuzCount: summary.displayJuzCompleted,
+        formattedCompletedJuzCount: summary.formattedDisplayJuzCompleted,
+        extraJuzCompleted: summary.extraJuzCompleted,
+        formattedExtraJuzCompleted: summary.formattedExtraJuzCompleted,
+        hasExceededTarget: summary.hasExceededTarget,
         targetJuz: summary.juzTarget,
         formattedTargetJuz: summary.formattedJuzTarget,
         progressPercentage: summary.percentage,

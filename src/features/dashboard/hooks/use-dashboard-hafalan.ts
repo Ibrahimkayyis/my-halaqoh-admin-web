@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useGetSantri } from "@/features/santri/hooks/use-santri";
 import { useGetTargetHafalan } from "@/features/target-hafalan/hooks/use-target-hafalan";
 import {
-  getAllSantriHafalanSummaries,
   type HafalanSantriDoc,
   type SantriHafalanSummaryDoc,
 } from "@/lib/firestore/queries/kehadiran-santri.queries";
+import {
+  SANTRI_HAFALAN_SUMMARIES_QUERY_KEY,
+  useSantriHafalanSummaries,
+} from "@/features/santri/hooks/use-santri-hafalan-summaries";
 import {
   getCompletedJuzCountDouble,
   getTargetJuzCountDouble,
@@ -20,7 +22,7 @@ import type { SantriHafalanCalculation } from "@/lib/quran/types";
 import type { Santri } from "@/features/santri/types/santri.types";
 import type { TargetHafalan } from "@/features/target-hafalan/types/target-hafalan.types";
 
-export const DASHBOARD_HAFALAN_QUERY_KEY = ["dashboard", "hafalan-achievement"];
+export const DASHBOARD_HAFALAN_QUERY_KEY = SANTRI_HAFALAN_SUMMARIES_QUERY_KEY;
 export const DASHBOARD_HAFALAN_CACHE_KEY = "myhalaqoh_dashboard_hafalan_cache_v1";
 export const DASHBOARD_HAFALAN_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
@@ -363,12 +365,9 @@ export function useDashboardHafalan(): DashboardHafalanResult {
     isFetching: hafalanFetching,
     isError: hafalanError,
     refetch: refetchHafalan,
-  } = useQuery({
-    queryKey: DASHBOARD_HAFALAN_QUERY_KEY,
-    queryFn: getAllSantriHafalanSummaries,
-    staleTime: DASHBOARD_HAFALAN_CACHE_TTL_MS,
-    gcTime: 60 * 60 * 1000,
+  } = useSantriHafalanSummaries({
     enabled: shouldFetchLive,
+    staleTime: DASHBOARD_HAFALAN_CACHE_TTL_MS,
   });
 
   const calculated = useMemo(() => {

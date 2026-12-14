@@ -19,6 +19,10 @@ import type { SertifikasiTahfidz } from "@/features/sertifikasi/types/sertifikas
 import { Award, UserCheck, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  TablePagination,
+  DEFAULT_TABLE_PAGE_SIZE,
+} from "@/components/ui/table-pagination";
 
 function getDateRange(
   preset: TimeFilterPreset,
@@ -103,6 +107,40 @@ export default function SertifikasiTahfidzPage() {
   const [customDate, setCustomDate] = useState(todayStr);
   const [customStartDate, setCustomStartDate] = useState(sevenDaysAgoStr);
   const [customEndDate, setCustomEndDate] = useState(todayStr);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    setCurrentPage(1);
+  };
+  const handleStatusChange = (val: string) => {
+    setActiveStatus(val);
+    setCurrentPage(1);
+  };
+  const handleKelasChange = (val: string) => {
+    setSelectedKelas(val);
+    setCurrentPage(1);
+  };
+  const handleProgramChange = (val: string) => {
+    setSelectedProgram(val);
+    setCurrentPage(1);
+  };
+  const handleTimePresetChange = (val: TimeFilterPreset) => {
+    setTimePreset(val);
+    setCurrentPage(1);
+  };
+  const handleCustomDateChange = (val: string) => {
+    setCustomDate(val);
+    setCurrentPage(1);
+  };
+  const handleCustomStartDateChange = (val: string) => {
+    setCustomStartDate(val);
+    setCurrentPage(1);
+  };
+  const handleCustomEndDateChange = (val: string) => {
+    setCustomEndDate(val);
+    setCurrentPage(1);
+  };
 
 
   // Dialog States & Selected Item
@@ -185,6 +223,17 @@ export default function SertifikasiTahfidzPage() {
     });
   }, [sertifikasiList, activeStatus, search, selectedKelas, selectedProgram, dateRange]);
 
+  // Pagination (max 25 rows per page)
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredList.length / DEFAULT_TABLE_PAGE_SIZE)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedList = useMemo(() => {
+    const startIdx = (safePage - 1) * DEFAULT_TABLE_PAGE_SIZE;
+    return filteredList.slice(startIdx, startIdx + DEFAULT_TABLE_PAGE_SIZE);
+  }, [filteredList, safePage]);
+
   // Handlers for Table Actions
   const handleApproveClick = (item: SertifikasiTahfidz) => {
     setSelectedItem(item);
@@ -261,21 +310,21 @@ export default function SertifikasiTahfidzPage() {
       {/* Filter Bar */}
       <SertifikasiFilterBar
         search={search}
-        setSearch={setSearch}
+        setSearch={handleSearchChange}
         activeStatus={activeStatus}
-        setActiveStatus={setActiveStatus}
+        setActiveStatus={handleStatusChange}
         selectedKelas={selectedKelas}
-        setSelectedKelas={setSelectedKelas}
+        setSelectedKelas={handleKelasChange}
         selectedProgram={selectedProgram}
-        setSelectedProgram={setSelectedProgram}
+        setSelectedProgram={handleProgramChange}
         timePreset={timePreset}
-        setTimePreset={setTimePreset}
+        setTimePreset={handleTimePresetChange}
         customDate={customDate}
-        setCustomDate={setCustomDate}
+        setCustomDate={handleCustomDateChange}
         customStartDate={customStartDate}
-        setCustomStartDate={setCustomStartDate}
+        setCustomStartDate={handleCustomStartDateChange}
         customEndDate={customEndDate}
-        setCustomEndDate={setCustomEndDate}
+        setCustomEndDate={handleCustomEndDateChange}
         statusCounts={statusCounts}
         filteredCount={filteredList.length}
         totalCount={sertifikasiList.length}
@@ -284,13 +333,24 @@ export default function SertifikasiTahfidzPage() {
 
       {/* Main Table */}
       <SertifikasiTable
-        data={filteredList}
+        data={paginatedList}
         isLoading={isLoading}
         onApprove={handleApproveClick}
         onReject={handleRejectClick}
         onGrade={handleGradeClick}
         onDetail={handleDetailClick}
       />
+
+      {/* Pagination (max 25 items per page) */}
+      {!isLoading && (
+        <TablePagination
+          currentPage={safePage}
+          totalItems={filteredList.length}
+          pageSize={DEFAULT_TABLE_PAGE_SIZE}
+          onPageChange={setCurrentPage}
+          itemLabel="pengajuan"
+        />
+      )}
 
       {/* Dialogs — conditionally mounted to avoid eager listeners & queries when closed */}
       {scheduleOpen && (
