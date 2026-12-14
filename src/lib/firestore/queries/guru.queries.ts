@@ -233,7 +233,7 @@ export async function updateGuru(
         if (authUid) {
           await updateDoc(doc(db, "users", authUid), {
             isBadal: data.isBadal,
-            ...(data.program ? { program: data.program } : {}),
+            ...(data.program ? { programType: data.program } : {}),
           });
         }
       }

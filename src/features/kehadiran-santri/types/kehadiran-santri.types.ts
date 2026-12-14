@@ -25,6 +25,9 @@ export interface AbsensiDocData {
   records: AbsensiSantriRecord[];
   createdAt: Date;
   updatedAt: Date;
+  isBadal?: boolean;
+  badalGuruId?: string;
+  badalGuruNama?: string;
 }
 
 /** Item for dashboard absent list */

@@ -845,22 +845,26 @@ export default function HalaqohDetailPage({ params }: PageProps) {
         </div>
       </Card>
 
-      {/* PDF Absence Report Dialog */}
-      <HalaqohReportDialog
-        open={reportDialogOpen}
-        onOpenChange={setReportDialogOpen}
-        halaqohId={halaqohId}
-        halaqohNama={halaqoh.nama}
-      />
+      {/* PDF Absence Report Dialog — conditionally mounted to avoid eager queries */}
+      {reportDialogOpen && (
+        <HalaqohReportDialog
+          open={reportDialogOpen}
+          onOpenChange={setReportDialogOpen}
+          halaqohId={halaqohId}
+          halaqohNama={halaqoh.nama}
+        />
+      )}
 
       {/* Sertifikasi Detail Dialog */}
-      <SertifikasiDetailDialog
-        open={!!detailSertifikasiItem}
-        onOpenChange={(open) => {
-          if (!open) setDetailSertifikasiItem(null);
-        }}
-        item={detailSertifikasiItem}
-      />
+      {detailSertifikasiItem && (
+        <SertifikasiDetailDialog
+          open={!!detailSertifikasiItem}
+          onOpenChange={(open) => {
+            if (!open) setDetailSertifikasiItem(null);
+          }}
+          item={detailSertifikasiItem}
+        />
+      )}
     </div>
   );
 }

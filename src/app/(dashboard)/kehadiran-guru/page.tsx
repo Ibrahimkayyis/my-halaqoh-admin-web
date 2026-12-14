@@ -37,6 +37,7 @@ function PageSkeleton() {
 export default function KehadiranGuruPage() {
   const { t } = useTranslation("kehadiranGuru");
   const [mounted, setMounted] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("presensi-sesi");
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
 
   // SSR Hydration guard
@@ -77,7 +78,11 @@ export default function KehadiranGuruPage() {
       </div>
 
       {/* Tabs: Presensi Sesi vs Riwayat & Statistik Badal */}
-      <Tabs defaultValue="presensi-sesi" className="space-y-5 sm:space-y-6">
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(String(val))}
+        className="space-y-5 sm:space-y-6"
+      >
         <TabsList className="bg-muted/60 p-1 rounded-xl h-auto flex flex-wrap gap-1 max-w-fit border border-border/50">
           <TabsTrigger
             value="presensi-sesi"
@@ -112,17 +117,19 @@ export default function KehadiranGuruPage() {
           </div>
         </TabsContent>
 
-        {/* Tab 2: Riwayat & Statistik Badal */}
+        {/* Tab 2: Riwayat & Statistik Badal — mounted lazily only when selected */}
         <TabsContent value="riwayat-badal" className="space-y-5 sm:space-y-6 mt-0 outline-none">
-          <BadalHistorySection />
+          {activeTab === "riwayat-badal" && <BadalHistorySection />}
         </TabsContent>
       </Tabs>
 
-      {/* Report Generation Dialog */}
-      <KehadiranGuruReportDialog
-        open={reportDialogOpen}
-        onOpenChange={setReportDialogOpen}
-      />
+      {/* Report Generation Dialog — conditionally mounted when open */}
+      {reportDialogOpen && (
+        <KehadiranGuruReportDialog
+          open={reportDialogOpen}
+          onOpenChange={setReportDialogOpen}
+        />
+      )}
     </div>
   );
 }

@@ -16,10 +16,14 @@ export const HALAQOH_QUERY_KEY = ["halaqoh"];
 
 // ==================== READ ====================
 
-export function useGetHalaqoh() {
+const MASTER_DATA_STALE_TIME = 15 * 60 * 1000; // 15 minutes
+
+export function useGetHalaqoh(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: HALAQOH_QUERY_KEY,
     queryFn: getAllHalaqoh,
+    staleTime: MASTER_DATA_STALE_TIME,
+    enabled: options?.enabled ?? true,
   });
 }
 

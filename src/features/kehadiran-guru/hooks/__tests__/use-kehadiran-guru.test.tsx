@@ -1,11 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { getCurrentSession, useProgramKehadiranGuru } from "../use-kehadiran-guru";
+import * as kehadiranSantriQueries from "@/lib/firestore/queries/kehadiran-santri.queries";
+import { clearAllSharedListeners } from "@/lib/firestore/shared-listeners";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-// Mock queries
-vi.mock("@/lib/firestore/queries/kehadiran-guru.queries", () => ({
+// Mock shared daily absensi queries
+vi.mock("@/lib/firestore/queries/kehadiran-santri.queries", () => ({
   getAbsensiByDateRange: vi.fn().mockResolvedValue([
     {
       id: "abs-1",
@@ -13,10 +15,13 @@ vi.mock("@/lib/firestore/queries/kehadiran-guru.queries", () => ({
       guruId: "guru-1",
       tanggal: new Date("2026-07-29T05:00:00Z"),
       sesi: "shubuh",
+      records: [],
       createdAt: new Date("2026-07-29T05:10:00Z"),
+      updatedAt: new Date("2026-07-29T05:10:00Z"),
+      isBadal: false,
     },
   ]),
-  subscribeGuruAbsensiByDateRange: vi.fn(() => vi.fn()),
+  subscribeAbsensiByDateRange: vi.fn(() => vi.fn()),
 }));
 
 vi.mock("@/features/guru/hooks/use-guru", () => ({
@@ -75,6 +80,11 @@ function createWrapper() {
 }
 
 describe("useProgramKehadiranGuru Hook & Session Helpers", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearAllSharedListeners();
+  });
+
   it("should calculate current session correctly based on time and program", () => {
     // 05:30 -> Shubuh
     const morningDate = new Date("2026-07-29T05:30:00");
@@ -93,7 +103,7 @@ describe("useProgramKehadiranGuru Hook & Session Helpers", () => {
     expect(getCurrentSession(maghribDate, "T")).toBe("maghrib");
   });
 
-  it("should return correct per-program session data when hook is called", async () => {
+  it("should return correct per-program session data via one-shot query for historical dates", async () => {
     const { result } = renderHook(
       () => useProgramKehadiranGuru("R", new Date("2026-07-29"), "shubuh"),
       { wrapper: createWrapper() }
@@ -107,5 +117,7 @@ describe("useProgramKehadiranGuru Hook & Session Helpers", () => {
     expect(result.current.summary?.totalGuru).toBe(1);
     expect(result.current.summary?.activeCount).toBe(1);
     expect(result.current.guruList[0].guruNama).toBe("Ustadz Ahmad");
+    expect(kehadiranSantriQueries.getAbsensiByDateRange).toHaveBeenCalledTimes(1);
+    expect(kehadiranSantriQueries.subscribeAbsensiByDateRange).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,8 @@
-import { useEffect, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   getBadalSessions,
-  subscribeBadalSessions,
-  subscribeBadalSessionsByGuruId,
+  getBadalSessionsByGuruId,
 } from "@/lib/firestore/queries/badal.queries";
 import { useGetGuru } from "@/features/guru/hooks/use-guru";
 import { useGetHalaqoh } from "@/features/halaqoh/hooks/use-halaqoh";
@@ -18,7 +17,6 @@ export const BADAL_HISTORY_QUERY_KEY = ["badal-history"];
  * Hook to retrieve all badal sessions and aggregate statistics across all Guru Badal.
  */
 export function useBadalHistory() {
-  const queryClient = useQueryClient();
   const { data: guruList = [], isLoading: guruLoading } = useGetGuru();
   const { data: halaqohList = [], isLoading: halaqohLoading } = useGetHalaqoh();
 
@@ -30,16 +28,8 @@ export function useBadalHistory() {
   } = useQuery({
     queryKey: BADAL_HISTORY_QUERY_KEY,
     queryFn: getBadalSessions,
-    staleTime: 60000,
+    staleTime: 5 * 60 * 1000,
   });
-
-  // Realtime subscription
-  useEffect(() => {
-    const unsubscribe = subscribeBadalSessions((data) => {
-      queryClient.setQueryData(BADAL_HISTORY_QUERY_KEY, data);
-    });
-    return () => unsubscribe();
-  }, [queryClient]);
 
   // Lookup maps
   const guruMap = useMemo(() => {
@@ -149,7 +139,6 @@ export function useBadalHistory() {
  * Hook specifically for a single Guru Badal's detail page.
  */
 export function useGuruBadalHistory(badalGuruId: string) {
-  const queryClient = useQueryClient();
   const { data: halaqohList = [] } = useGetHalaqoh();
   const { data: guruList = [] } = useGetGuru();
 
@@ -157,20 +146,10 @@ export function useGuruBadalHistory(badalGuruId: string) {
 
   const { data: rawSessions = [], isLoading } = useQuery({
     queryKey,
-    queryFn: async () => {
-      const all = await getBadalSessions();
-      return all.filter((s) => s.badalGuruId === badalGuruId);
-    },
+    queryFn: () => getBadalSessionsByGuruId(badalGuruId),
+    staleTime: 5 * 60 * 1000,
     enabled: !!badalGuruId,
   });
-
-  useEffect(() => {
-    if (!badalGuruId) return;
-    const unsubscribe = subscribeBadalSessionsByGuruId(badalGuruId, (list) => {
-      queryClient.setQueryData(queryKey, list);
-    });
-    return () => unsubscribe();
-  }, [queryClient, queryKey, badalGuruId]);
 
   // Lookup maps
   const guruMap = useMemo(() => {

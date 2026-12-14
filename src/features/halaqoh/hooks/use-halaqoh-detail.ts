@@ -13,7 +13,7 @@ import type { Halaqoh } from "@/types/models/halaqoh.types";
 import type { Guru } from "@/features/guru/types/guru.types";
 import type { Santri } from "@/features/santri/types/santri.types";
 import {
-  subscribeAbsensiByDateRange,
+  subscribeAbsensiByHalaqohAndDateRange,
   subscribeHafalanByHalaqohId,
   type HafalanSantriDoc,
 } from "@/lib/firestore/queries/kehadiran-santri.queries";
@@ -238,7 +238,8 @@ export function useHalaqohTodayAttendanceStats(
     setIsLoading(true);
     setError(null);
 
-    const unsubscribe = subscribeAbsensiByDateRange(
+    const unsubscribe = subscribeAbsensiByHalaqohAndDateRange(
+      halaqohId,
       todayStart,
       todayEnd,
       (docs) => {

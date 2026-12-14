@@ -27,7 +27,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/features/auth/hooks/use-auth";
-import { useGetFeedbackList } from "@/features/feedback/hooks/use-feedback";
+import { useOpenFeedbackCount } from "@/features/feedback/hooks/use-feedback";
 import { logout } from "@/features/auth/actions/auth.actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -77,8 +77,7 @@ export function Sidebar({
   const { user } = useAuth();
   const { theme, setTheme } = useTheme();
   const { t } = useTranslation("nav");
-  const { data: feedbacks = [] } = useGetFeedbackList();
-  const openFeedbackCount = feedbacks.filter((f) => f.status === "open").length;
+  const { data: openFeedbackCount = 0 } = useOpenFeedbackCount();
 
   // Determine if text/labels should be visible:
   // On mobile when open, sidebar is w-72 so labels should always show.

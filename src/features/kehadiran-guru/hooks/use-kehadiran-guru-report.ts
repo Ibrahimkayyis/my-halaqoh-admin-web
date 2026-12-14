@@ -19,8 +19,8 @@ export function useKehadiranGuruReport(
   periodLabel: string,
   enabled: boolean
 ) {
-  const { data: guruList = [], isLoading: guruLoading } = useGetGuru();
-  const { data: halaqohList = [], isLoading: halaqohLoading } = useGetHalaqoh();
+  const { data: guruList = [], isLoading: guruLoading } = useGetGuru({ enabled });
+  const { data: halaqohList = [], isLoading: halaqohLoading } = useGetHalaqoh({ enabled });
 
   const { queryStart, queryEnd, isFutureRange } = useMemo(() => {
     if (!startDate || !endDate) {
@@ -65,7 +65,7 @@ export function useKehadiranGuruReport(
     },
     enabled:
       enabled && !!startKey && !!endKey && !isFutureRange,
-    staleTime: 30_000,
+    staleTime: 5 * 60 * 1000,
   });
 
   const isLoading = guruLoading || halaqohLoading || absensiLoading;

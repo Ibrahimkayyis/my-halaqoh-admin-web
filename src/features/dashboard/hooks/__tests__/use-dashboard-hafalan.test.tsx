@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import {
   calculateHafalanStats,
+  calculateHafalanStatsFromSummaries,
+  clearDashboardHafalanCache,
   useDashboardHafalan,
 } from "../use-dashboard-hafalan";
 import * as santriQueries from "@/lib/firestore/queries/santri.queries";
@@ -11,7 +13,10 @@ import * as targetQueries from "@/lib/firestore/queries/target-hafalan.queries";
 import * as kehadiranQueries from "@/lib/firestore/queries/kehadiran-santri.queries";
 import type { Santri } from "@/features/santri/types/santri.types";
 import type { TargetHafalan } from "@/features/target-hafalan/types/target-hafalan.types";
-import type { HafalanSantriDoc } from "@/lib/firestore/queries/kehadiran-santri.queries";
+import type {
+  HafalanSantriDoc,
+  SantriHafalanSummaryDoc,
+} from "@/lib/firestore/queries/kehadiran-santri.queries";
 import { getJuzMeta } from "@/lib/quran/quran-service";
 import { Timestamp } from "firebase/firestore";
 
@@ -25,6 +30,7 @@ vi.mock("@/lib/firestore/queries/target-hafalan.queries", () => ({
 
 vi.mock("@/lib/firestore/queries/kehadiran-santri.queries", () => ({
   getAllHafalanRecords: vi.fn(),
+  getAllSantriHafalanSummaries: vi.fn(),
 }));
 
 function createWrapper() {
@@ -286,15 +292,74 @@ describe("calculateHafalanStats Pure Function", () => {
   });
 });
 
+function createMockSummaryFromJuzList(
+  santriId: string,
+  juzList: number[],
+  extraRanges: Record<string, string> = {}
+): SantriHafalanSummaryDoc {
+  const rangesBySurah = new Map<number, string[]>();
+  for (const juzNum of juzList) {
+    const jMeta = getJuzMeta(juzNum);
+    if (!jMeta) continue;
+    for (const seg of jMeta.surahs) {
+      const existing = rangesBySurah.get(seg.surah_id) ?? [];
+      existing.push(`${seg.ayat_start}-${seg.ayat_end}`);
+      rangesBySurah.set(seg.surah_id, existing);
+    }
+  }
+  const memorizedSurahRanges: Record<string, string> = {};
+  for (const [sid, list] of rangesBySurah.entries()) {
+    memorizedSurahRanges[String(sid)] = list.join(",");
+  }
+  Object.assign(memorizedSurahRanges, extraRanges);
+
+  return {
+    santriId,
+    juzProgressMap: Object.fromEntries(juzList.map((j) => [String(j), 1])),
+    juzMemorizedAyatMap: {},
+    memorizedSurahRanges,
+    completedJuzList: juzList,
+    totalMemorizedAyat: 0,
+    totalZiyadahRecords: juzList.length,
+    lastSetoranAt: new Date(),
+    updatedAt: new Date(),
+  };
+}
+
+const mockHafalanSummaries: SantriHafalanSummaryDoc[] = [
+  createMockSummaryFromJuzList("santri-1", [30, 29, 28, 1]),
+  createMockSummaryFromJuzList("santri-2", [30, 29]),
+  createMockSummaryFromJuzList("santri-3", [30, 29, 28, 27, 26, 25, 24]),
+];
+
 describe("useDashboardHafalan Hook", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearDashboardHafalanCache();
   });
 
-  it("should fetch all datasets and return formatted stats", async () => {
+  it("calculateHafalanStatsFromSummaries matches calculateHafalanStats with 0 mismatch", () => {
+    const fromRaw = calculateHafalanStats(
+      mockSantriList,
+      mockTargets,
+      mockHafalanRecords
+    );
+    const fromSummary = calculateHafalanStatsFromSummaries(
+      mockSantriList,
+      mockTargets,
+      mockHafalanSummaries
+    );
+
+    expect(fromSummary.stats).toEqual(fromRaw.stats);
+    expect(fromSummary.summary).toEqual(fromRaw.summary);
+  });
+
+  it("should fetch santri_hafalan_summary (NOT full hafalan_santri) and return formatted stats", async () => {
     vi.mocked(santriQueries.getAllSantri).mockResolvedValue(mockSantriList);
     vi.mocked(targetQueries.getTargetHafalan).mockResolvedValue(mockTargets);
-    vi.mocked(kehadiranQueries.getAllHafalanRecords).mockResolvedValue(mockHafalanRecords);
+    vi.mocked(kehadiranQueries.getAllSantriHafalanSummaries).mockResolvedValue(
+      mockHafalanSummaries
+    );
 
     const { result } = renderHook(() => useDashboardHafalan(), {
       wrapper: createWrapper(),
@@ -305,5 +370,7 @@ describe("useDashboardHafalan Hook", () => {
     expect(result.current.isError).toBe(false);
     expect(result.current.stats).toHaveLength(6);
     expect(result.current.summary.avgTotal).toBe(67);
+    expect(kehadiranQueries.getAllSantriHafalanSummaries).toHaveBeenCalledTimes(1);
+    expect(kehadiranQueries.getAllHafalanRecords).not.toHaveBeenCalled();
   });
 });

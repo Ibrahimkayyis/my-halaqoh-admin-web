@@ -5,7 +5,6 @@ import {
   getDocs,
   onSnapshot,
   Timestamp,
-  orderBy,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import type { BadalSessionRecord, SesiHalaqoh, AbsensiRecordEntry } from "@/features/kehadiran-guru/types/kehadiran-guru.types";
@@ -80,6 +79,25 @@ export async function getBadalSessions(): Promise<BadalSessionRecord[]> {
   const list = snapshot.docs.map(mapDocToBadalRecord);
   
   // Sort descending by tanggal / createdAt
+  return list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
+/**
+ * Fetch badal sessions for a specific Guru Badal ID (server-side filtered).
+ */
+export async function getBadalSessionsByGuruId(
+  badalGuruId: string
+): Promise<BadalSessionRecord[]> {
+  if (!badalGuruId) return [];
+  const absensiRef = collection(db, collectionName);
+  const q = query(
+    absensiRef,
+    where("isBadal", "==", true),
+    where("badalGuruId", "==", badalGuruId)
+  );
+
+  const snapshot = await getDocs(q);
+  const list = snapshot.docs.map(mapDocToBadalRecord);
   return list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }
 

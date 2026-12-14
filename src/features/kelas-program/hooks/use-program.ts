@@ -9,6 +9,7 @@ export function useGetProgram() {
   return useQuery({
     queryKey: PROGRAM_QUERY_KEY,
     queryFn: getProgram,
+    staleTime: 15 * 60 * 1000,
   });
 }
 

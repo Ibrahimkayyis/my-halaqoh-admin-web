@@ -15,8 +15,9 @@ vi.mock("firebase/functions", () => ({
 }));
 
 vi.mock("firebase/firestore", () => ({
-  collection: vi.fn(),
+  collection: vi.fn((_db, col) => ({ col })),
   doc: vi.fn((_db, col, id) => ({ path: `${col}/${id}`, id })),
+  documentId: vi.fn(() => "__name__"),
   getDocs: vi.fn(),
   getDoc: vi.fn(),
   updateDoc: vi.fn(),
@@ -26,8 +27,8 @@ vi.mock("firebase/firestore", () => ({
     delete: mockBatchDelete,
     commit: mockBatchCommit,
   })),
-  query: vi.fn(),
-  where: vi.fn(),
+  query: vi.fn((colRef, ...constraints) => ({ colRef, constraints })),
+  where: vi.fn((field, op, value) => ({ field, op, value })),
   limit: vi.fn(),
 }));
 
@@ -76,21 +77,15 @@ describe("Santri Firestore Queries (halaqoh reference cleanup on delete)", () =>
   });
 
   it("bulkDeleteSantri deletes multiple santri and cleans up all their IDs from each affected halaqoh", async () => {
+    vi.mocked(firestore.getDocs).mockResolvedValueOnce({
+      docs: [
+        { id: "s-1", data: () => ({ halaqohId: "h-1" }) },
+        { id: "s-2", data: () => ({ halaqohId: "h-1" }) },
+        { id: "s-3", data: () => ({ halaqohId: null }) },
+      ],
+    } as any);
+
     vi.mocked(firestore.getDoc).mockImplementation(async (ref: any) => {
-      if (ref.path === "santri/s-1" || ref.path === "santri/s-2") {
-        return {
-          exists: () => true,
-          id: ref.id,
-          data: () => ({ halaqohId: "h-1" }),
-        } as any;
-      }
-      if (ref.path === "santri/s-3") {
-        return {
-          exists: () => true,
-          id: "s-3",
-          data: () => ({ halaqohId: null }),
-        } as any;
-      }
       if (ref.path === "halaqoh/h-1") {
         return {
           exists: () => true,
@@ -106,6 +101,7 @@ describe("Santri Firestore Queries (halaqoh reference cleanup on delete)", () =>
 
     await bulkDeleteSantri(["s-1", "s-2", "s-3"]);
 
+    expect(firestore.getDocs).toHaveBeenCalledTimes(1);
     expect(mockBatchDelete).toHaveBeenCalledTimes(3);
     expect(mockBatchCommit).toHaveBeenCalledTimes(1);
     expect(firestore.updateDoc).toHaveBeenCalledTimes(1);

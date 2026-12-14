@@ -17,10 +17,14 @@ export const GURU_QUERY_KEY = ["guru"];
 
 // ==================== READ ====================
 
-export function useGetGuru() {
+export const MASTER_DATA_STALE_TIME = 15 * 60 * 1000; // 15 minutes
+
+export function useGetGuru(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: GURU_QUERY_KEY,
     queryFn: getAllGuru,
+    staleTime: MASTER_DATA_STALE_TIME,
+    enabled: options?.enabled ?? true,
   });
 }
 

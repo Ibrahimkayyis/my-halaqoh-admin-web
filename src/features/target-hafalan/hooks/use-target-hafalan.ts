@@ -9,10 +9,14 @@ export const TARGET_HAFALAN_QUERY_KEY = ["target-hafalan"];
 
 // ==================== READ ====================
 
-export function useGetTargetHafalan() {
+const MASTER_DATA_STALE_TIME = 15 * 60 * 1000; // 15 minutes
+
+export function useGetTargetHafalan(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: TARGET_HAFALAN_QUERY_KEY,
     queryFn: getTargetHafalan,
+    staleTime: MASTER_DATA_STALE_TIME,
+    enabled: options?.enabled ?? true,
   });
 }
 

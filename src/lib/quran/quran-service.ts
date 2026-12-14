@@ -7,7 +7,10 @@ import type {
   JuzProgressResult,
   SantriHafalanCalculation,
 } from "./types";
-import type { HafalanSantriDoc } from "@/lib/firestore/queries/kehadiran-santri.queries";
+import type {
+  HafalanSantriDoc,
+  SantriHafalanSummaryDoc,
+} from "@/lib/firestore/queries/kehadiran-santri.queries";
 
 const quranData = rawQuranData as unknown as QuranMetadata;
 
@@ -107,38 +110,47 @@ export function countMemorizedInSubRange(
 }
 
 /**
- * Calculates complete and precise hafalan progress for a santri.
- * Merges overlapping verse ranges and validates whole Juz completeness against quran.json.
- *
- * @param santriId ID of the santri
- * @param records All hafalan records (Ziyadah & Muraja'ah)
- * @param targetJuzList List of target juz numbers for this santri (e.g. [30] or [24, 25, 26, 27, 28, 29, 30])
+ * Parses a compact ayat range string (e.g. `"1-42"`, `"1-141,282-286"`, `"5"`)
+ * into normalized `{ start, end }` intervals.
  */
-export function calculateSantriHafalan(
-  santriId: string,
-  records: HafalanSantriDoc[],
-  targetJuzList: number[] = []
-): SantriHafalanCalculation {
-  // 1. Filter only Ziyadah records for this santri
-  const ziyadahRecords = records.filter(
-    (r) => r.santriId === santriId && String(r.jenis || "").toLowerCase() === "ziyadah"
-  );
+export function parseCompactAyatRanges(
+  rangeSpec: string
+): Array<{ start: number; end: number }> {
+  if (!rangeSpec || typeof rangeSpec !== "string") return [];
+  const parsed: Array<{ start: number; end: number }> = [];
 
-  // 2. Group ranges by surahNumber (surahId)
-  const rangesBySurah = new Map<number, Array<{ start: number; end: number }>>();
-  for (const r of ziyadahRecords) {
-    const sid = r.surahNumber;
-    if (!sid || sid < 1 || sid > 114) continue;
-    const start = Math.min(r.ayatMulai, r.ayatSelesai);
-    const end = Math.max(r.ayatMulai, r.ayatSelesai);
-    if (start <= 0 || end <= 0) continue;
-
-    const existing = rangesBySurah.get(sid) ?? [];
-    existing.push({ start, end });
-    rangesBySurah.set(sid, existing);
+  for (const rawPart of rangeSpec.split(",")) {
+    const part = rawPart.trim();
+    if (!part) continue;
+    const dashIdx = part.indexOf("-");
+    if (dashIdx === -1) {
+      const single = Number.parseInt(part, 10);
+      if (Number.isFinite(single) && single > 0) {
+        parsed.push({ start: single, end: single });
+      }
+    } else {
+      const a = Number.parseInt(part.slice(0, dashIdx).trim(), 10);
+      const b = Number.parseInt(part.slice(dashIdx + 1).trim(), 10);
+      if (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0) {
+        parsed.push({ start: Math.min(a, b), end: Math.max(a, b) });
+      }
+    }
   }
 
-  // 3. Evaluate each Juz (1-30)
+  return parsed;
+}
+
+/**
+ * Shared core calculation engine from a surahId -> ayat intervals map.
+ * Used by both raw `hafalan_santri` records and pre-aggregated `santri_hafalan_summary` docs
+ * to guarantee 100% identical (0-mismatch) progress calculations.
+ */
+function buildSantriHafalanCalculation(
+  santriId: string,
+  rangesBySurah: Map<number, Array<{ start: number; end: number }>>,
+  targetJuzList: number[] = []
+): SantriHafalanCalculation {
+  // Evaluate each Juz (1-30)
   const completedJuzList: number[] = [];
   const juzProgressMap = new Map<number, JuzProgressResult>();
   let totalMemorizedAyat = 0;
@@ -202,7 +214,7 @@ export function calculateSantriHafalan(
     });
   }
 
-  // 4. Calculate progress percentage towards target juz (legacy summary fallback)
+  // Calculate progress percentage towards target juz (legacy summary fallback)
   let memorizedAyatInTarget = 0;
   let totalAyatInTarget = 0;
 
@@ -219,13 +231,11 @@ export function calculateSantriHafalan(
 
   let progressPercentage = 0;
   if (totalAyatInTarget > 0) {
-    // Granular verse progress towards target juz
     progressPercentage = Math.min(
       100,
       Math.round((memorizedAyatInTarget / totalAyatInTarget) * 100)
     );
   } else if (targetJuzList.length > 0) {
-    // Fallback to completed juz percentage if target verse total is not available
     progressPercentage = Math.min(
       100,
       Math.round((completedJuzList.length / targetJuzList.length) * 100)
@@ -242,4 +252,60 @@ export function calculateSantriHafalan(
     progressPercentage,
     juzProgressMap,
   };
+}
+
+/**
+ * Calculates complete and precise hafalan progress for a santri from raw `hafalan_santri` records.
+ */
+export function calculateSantriHafalan(
+  santriId: string,
+  records: HafalanSantriDoc[],
+  targetJuzList: number[] = []
+): SantriHafalanCalculation {
+  const ziyadahRecords = records.filter(
+    (r) => r.santriId === santriId && String(r.jenis || "").toLowerCase() === "ziyadah"
+  );
+
+  const rangesBySurah = new Map<number, Array<{ start: number; end: number }>>();
+  for (const r of ziyadahRecords) {
+    const sid = r.surahNumber;
+    if (!sid || sid < 1 || sid > 114) continue;
+    const start = Math.min(r.ayatMulai, r.ayatSelesai);
+    const end = Math.max(r.ayatMulai, r.ayatSelesai);
+    if (start <= 0 || end <= 0) continue;
+
+    const existing = rangesBySurah.get(sid) ?? [];
+    existing.push({ start, end });
+    rangesBySurah.set(sid, existing);
+  }
+
+  return buildSantriHafalanCalculation(santriId, rangesBySurah, targetJuzList);
+}
+
+/**
+ * Reconstructs exact `SantriHafalanCalculation` from a pre-aggregated
+ * `/santri_hafalan_summary/{santriId}` document (`memorizedSurahRanges`).
+ * Guarantees 0-mismatch parity for both full-juz Takhassus and sub-range Reguler targets.
+ */
+export function calculateSantriHafalanFromSummary(
+  santriId: string,
+  summary: SantriHafalanSummaryDoc | null | undefined,
+  targetJuzList: number[] = []
+): SantriHafalanCalculation {
+  const rangesBySurah = new Map<number, Array<{ start: number; end: number }>>();
+
+  if (summary?.memorizedSurahRanges) {
+    for (const [surahKey, rangeSpec] of Object.entries(
+      summary.memorizedSurahRanges
+    )) {
+      const sid = Number.parseInt(surahKey, 10);
+      if (!Number.isFinite(sid) || sid < 1 || sid > 114) continue;
+      const intervals = parseCompactAyatRanges(rangeSpec);
+      if (intervals.length > 0) {
+        rangesBySurah.set(sid, intervals);
+      }
+    }
+  }
+
+  return buildSantriHafalanCalculation(santriId, rangesBySurah, targetJuzList);
 }

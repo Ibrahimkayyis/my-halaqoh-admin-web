@@ -6,6 +6,7 @@ import {
   getHafalanBySantriIds,
   type HafalanSantriDoc,
 } from "@/lib/firestore/queries/kehadiran-santri.queries";
+import { toLocalDateKey } from "@/lib/firestore/hooks/use-daily-absensi";
 import type {
   HafalanGroupItem,
   SantriHafalanReportEntry,
@@ -70,8 +71,8 @@ export function useHalaqohHafalanReport(
   reportData: HalaqohHafalanReportData | null;
   isLoading: boolean;
 } {
-  const { data: halaqohList, isLoading: halaqohLoading } = useGetHalaqoh();
-  const { data: santriList, isLoading: santriLoading } = useGetSantri();
+  const { data: halaqohList, isLoading: halaqohLoading } = useGetHalaqoh({ enabled });
+  const { data: santriList, isLoading: santriLoading } = useGetSantri({ enabled });
 
   const halaqoh = useMemo(() => {
     return halaqohList?.find((h) => h.id === halaqohId);
@@ -86,11 +87,52 @@ export function useHalaqohHafalanReport(
 
   const memberIds = useMemo(() => members.map((m) => m.id), [members]);
 
+  const normalizedRange = useMemo(() => {
+    if (!startDate || !endDate) return null;
+    const start = new Date(
+      startDate.getFullYear(),
+      startDate.getMonth(),
+      startDate.getDate(),
+      0,
+      0,
+      0,
+      0
+    );
+    const end = new Date(
+      endDate.getFullYear(),
+      endDate.getMonth(),
+      endDate.getDate(),
+      23,
+      59,
+      59,
+      999
+    );
+    return {
+      start,
+      end,
+      startKey: toLocalDateKey(start),
+      endKey: toLocalDateKey(end),
+    };
+  }, [startDate, endDate]);
+
+  // queryKey memuat startKey/endKey yang menentukan normalizedRange secara 1-ke-1.
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
   const { data: recordsBySantriId = {}, isLoading: recordsLoading } = useQuery({
-    queryKey: ["halaqoh-hafalan-report-records", halaqohId, memberIds],
-    queryFn: () => getHafalanBySantriIds(memberIds),
-    enabled: enabled && memberIds.length > 0,
-    staleTime: 60 * 1000,
+    queryKey: [
+      "halaqoh-hafalan-report-records",
+      halaqohId,
+      memberIds,
+      normalizedRange?.startKey ?? "",
+      normalizedRange?.endKey ?? "",
+    ],
+    queryFn: () =>
+      getHafalanBySantriIds(
+        memberIds,
+        normalizedRange?.start,
+        normalizedRange?.end
+      ),
+    enabled: enabled && memberIds.length > 0 && !!normalizedRange,
+    staleTime: 5 * 60 * 1000,
   });
 
   const reportData = useMemo<HalaqohHafalanReportData | null>(() => {
