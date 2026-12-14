@@ -265,10 +265,17 @@ export default function SantriDetailPage({ params }: PageProps) {
 
               <Progress value={hafalanProgress.adminProgress} className="h-2" />
 
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground font-medium pt-0.5">
-                <span>
-                  {hafalanProgress.formattedAdminJuzCompleted} dari {hafalanProgress.formattedAdminJuzTarget} {t("detail.juzCompleted")}
-                </span>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground font-medium pt-0.5 flex-wrap gap-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span>
+                    {hafalanProgress.formattedDisplayJuzCompleted} dari {hafalanProgress.formattedAdminJuzTarget} {t("detail.juzCompleted")}
+                  </span>
+                  {hafalanProgress.hasExceededTarget && (
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      (Target {hafalanProgress.formattedAdminJuzTarget} Juz + {hafalanProgress.formattedExtraJuzCompleted} Juz Tambahan)
+                    </span>
+                  )}
+                </div>
                 {hafalanProgress.totalAyatInTarget > 0 && (
                   <span className="font-mono text-[11px] text-muted-foreground">
                     {hafalanProgress.memorizedAyatInTarget}/{hafalanProgress.totalAyatInTarget} ayat

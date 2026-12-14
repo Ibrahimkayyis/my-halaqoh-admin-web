@@ -1,20 +1,125 @@
 "use client"
 
 import * as React from "react"
+import { ChevronLeft, ChevronRight, MoveHorizontal } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const [scrollState, setScrollState] = React.useState({
+    canScrollLeft: false,
+    canScrollRight: false,
+  })
+
+  const updateScrollState = React.useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const nextLeft = el.scrollLeft > 2
+    const nextRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+    setScrollState((prev) =>
+      prev.canScrollLeft === nextLeft && prev.canScrollRight === nextRight
+        ? prev
+        : { canScrollLeft: nextLeft, canScrollRight: nextRight }
+    )
+  }, [])
+
+  React.useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+
+    updateScrollState()
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateScrollState)
+      return () => window.removeEventListener("resize", updateScrollState)
+    }
+
+    const observer = new ResizeObserver(updateScrollState)
+    observer.observe(el)
+    const tableEl = el.querySelector("table")
+    if (tableEl) {
+      observer.observe(tableEl)
+    }
+
+    return () => observer.disconnect()
+  }, [updateScrollState])
+
+  const scrollByAmount = (delta: number) => {
+    const el = scrollRef.current
+    if (!el) return
+    if (typeof el.scrollBy === "function") {
+      el.scrollBy({ left: delta, behavior: "smooth" })
+    } else {
+      el.scrollLeft += delta
+    }
+  }
+
+  const isScrollable = scrollState.canScrollLeft || scrollState.canScrollRight
+
   return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto"
-    >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+    <div className="relative w-full">
+      {isScrollable && (
+        <div
+          data-slot="table-scroll-hint"
+          className="hidden md:flex items-center justify-between gap-2 px-3 py-1.5 text-[11px] text-muted-foreground bg-muted/40 border-b border-border/40"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <MoveHorizontal className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span>Geser tabel ke samping untuk melihat seluruh kolom</span>
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => scrollByAmount(-260)}
+              disabled={!scrollState.canScrollLeft}
+              aria-label="Geser tabel ke kiri"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/60 bg-surface text-foreground hover:bg-muted disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollByAmount(260)}
+              disabled={!scrollState.canScrollRight}
+              aria-label="Geser tabel ke kanan"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border/60 bg-surface text-foreground hover:bg-muted disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="relative w-full">
+        {scrollState.canScrollLeft && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none hidden md:block absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-surface via-surface/65 to-transparent"
+          />
+        )}
+        {scrollState.canScrollRight && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none hidden md:block absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-surface via-surface/70 to-transparent"
+          />
+        )}
+
+        <div
+          ref={scrollRef}
+          onScroll={updateScrollState}
+          data-slot="table-container"
+          data-scrollable-left={scrollState.canScrollLeft || undefined}
+          data-scrollable-right={scrollState.canScrollRight || undefined}
+          className="relative w-full overflow-x-auto"
+        >
+          <table
+            data-slot="table"
+            className={cn("w-full caption-bottom text-sm", className)}
+            {...props}
+          />
+        </div>
+      </div>
     </div>
   )
 }

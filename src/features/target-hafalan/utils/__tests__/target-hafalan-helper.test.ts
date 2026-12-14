@@ -347,5 +347,51 @@ describe("TargetHafalanHelper Cumulative Calculation", () => {
       expect(res27).toBeCloseTo(4.0, 4);
       expect(res26).toBeCloseTo(4.0, 4);
     });
+
+    it("detects extra juz beyond target (5 / 3 Juz) only when curriculum target is achieved", () => {
+      // Kelas 8 Reguler Sem 1 -> Target = 3 Juz (Juz 30, 29, 28)
+      const targetModel = {
+        id: "8_Reguler",
+        kelas: "8",
+        program: "R" as const,
+        tahunAjaran: "2026 / 2027",
+        semesterAktif: 1 as const,
+      };
+
+      // Completed all 3 target juz + 2 extra juz (Juz 1 & Juz 2) -> 5 / 3 Juz
+      const exceededRecords = buildFullJuzRecords("s-exceed", [30, 29, 28, 1, 2]);
+      const exceededSummary = calculateProgressTowardTarget(
+        targetModel,
+        "8",
+        "R",
+        calculateSantriHafalan("s-exceed", exceededRecords)
+      );
+
+      expect(exceededSummary.isAchieved).toBe(true);
+      expect(exceededSummary.hasExceededTarget).toBe(true);
+      expect(exceededSummary.juzTarget).toBeCloseTo(3.0, 4);
+      expect(exceededSummary.juzCompleted).toBeCloseTo(3.0, 4);
+      expect(exceededSummary.extraJuzCompleted).toBeCloseTo(2.0, 4);
+      expect(exceededSummary.displayJuzCompleted).toBeCloseTo(5.0, 4);
+      expect(exceededSummary.formattedDisplayJuzCompleted).toBe("5");
+      expect(exceededSummary.percentage).toBe(100);
+      expect(exceededSummary.formattedPercentage).toBe("100");
+
+      // Completed only 2 of 3 target juz (30, 29) + 2 extra juz (1, 2) -> NOT achieved, display stays 2 / 3 Juz
+      const outOfOrderRecords = buildFullJuzRecords("s-ooo", [30, 29, 1, 2]);
+      const oooSummary = calculateProgressTowardTarget(
+        targetModel,
+        "8",
+        "R",
+        calculateSantriHafalan("s-ooo", outOfOrderRecords)
+      );
+
+      expect(oooSummary.isAchieved).toBe(false);
+      expect(oooSummary.hasExceededTarget).toBe(false);
+      expect(oooSummary.juzCompleted).toBeCloseTo(2.0, 4);
+      expect(oooSummary.displayJuzCompleted).toBeCloseTo(2.0, 4);
+      expect(oooSummary.formattedDisplayJuzCompleted).toBe("2");
+      expect(oooSummary.totalJuzCompleted).toBeCloseTo(4.0, 4);
+    });
   });
 });

@@ -515,12 +515,28 @@ export function countTargetAyatStats(
 export interface TargetProgressSummary {
   juzTarget: number;
   juzCompleted: number;
+  /** Total juz weight memorized outside the active curriculum target juz list */
+  extraJuzCompleted: number;
+  /** Total juz weight memorized across all 30 juz */
+  totalJuzCompleted: number;
+  /**
+   * Canonical numerator for `X / Y Juz` display:
+   * - If `isAchieved`: `juzCompleted + extraJuzCompleted` (e.g. `5 / 3 Juz`)
+   * - If `!isAchieved && juzTarget > 0`: `juzCompleted` (strictly curriculum progress)
+   * - If `juzTarget === 0`: `totalJuzCompleted` (actual total memorized juz)
+   */
+  displayJuzCompleted: number;
   progressRatio: number; // 0..1
   percentage: number; // 0..100 float
   formattedJuzTarget: string;
   formattedJuzCompleted: string;
+  formattedExtraJuzCompleted: string;
+  formattedTotalJuzCompleted: string;
+  formattedDisplayJuzCompleted: string;
   formattedPercentage: string;
   isAchieved: boolean;
+  /** True when target curriculum is achieved AND santri has additional hafalan beyond target */
+  hasExceededTarget: boolean;
   memorizedAyatInTarget: number;
   totalAyatInTarget: number;
   targetJuzList: number[];
@@ -539,7 +555,8 @@ export interface ExtraProgressSummary {
 }
 
 /**
- * Single canonical entry point computing admin target progress identically to Mobile.
+ * Single canonical entry point computing admin target progress identically to Mobile,
+ * plus total/extra juz detection when a santri exceeds their curriculum target.
  */
 export function calculateProgressTowardTarget(
   targetModel: TargetHafalan | null | undefined,
@@ -563,20 +580,48 @@ export function calculateProgressTowardTarget(
     calc.juzProgressMap
   );
 
+  // Sum fractional juz weight memorized outside the active curriculum target juz list
+  const targetJuzSet = new Set(targetJuzList);
+  let extraJuzCompleted = 0.0;
+  for (const [juzNum, jp] of calc.juzProgressMap.entries()) {
+    if (!targetJuzSet.has(juzNum) && jp.totalAyat > 0 && jp.memorizedAyat > 0) {
+      extraJuzCompleted += Math.min(
+        1.0,
+        Math.max(0.0, jp.memorizedAyat / jp.totalAyat)
+      );
+    }
+  }
+
   const progressRatio =
     juzTarget > 0 ? Math.min(1.0, Math.max(0.0, juzCompleted / juzTarget)) : 0.0;
   const percentage = progressRatio * 100;
   const isAchieved = juzTarget > 0 && juzCompleted >= juzTarget - 1e-6;
+  const totalJuzCompleted =
+    juzTarget > 0 ? juzCompleted + extraJuzCompleted : extraJuzCompleted;
+  const hasExceededTarget = isAchieved && extraJuzCompleted > 1e-6;
+  const displayJuzCompleted =
+    juzTarget <= 0
+      ? totalJuzCompleted
+      : isAchieved
+        ? juzCompleted + extraJuzCompleted
+        : juzCompleted;
 
   return {
     juzTarget,
     juzCompleted,
+    extraJuzCompleted,
+    totalJuzCompleted,
+    displayJuzCompleted,
     progressRatio,
     percentage,
     formattedJuzTarget: formatJuz(juzTarget),
     formattedJuzCompleted: formatJuz(juzCompleted),
+    formattedExtraJuzCompleted: formatJuz(extraJuzCompleted),
+    formattedTotalJuzCompleted: formatJuz(totalJuzCompleted),
+    formattedDisplayJuzCompleted: formatJuz(displayJuzCompleted),
     formattedPercentage: formatPercent(percentage),
     isAchieved,
+    hasExceededTarget,
     memorizedAyatInTarget,
     totalAyatInTarget,
     targetJuzList,

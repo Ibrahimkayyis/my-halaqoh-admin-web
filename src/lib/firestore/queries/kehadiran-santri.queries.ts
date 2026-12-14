@@ -2,6 +2,7 @@ import {
   collection,
   query,
   where,
+  orderBy,
   limit,
   getDocs,
   onSnapshot,
@@ -73,7 +74,8 @@ export async function getAbsensiByHalaqohAndDateRange(
     absensiRef,
     where("halaqohId", "==", halaqohId),
     where("tanggal", ">=", Timestamp.fromDate(startDate)),
-    where("tanggal", "<=", Timestamp.fromDate(endDate))
+    where("tanggal", "<=", Timestamp.fromDate(endDate)),
+    orderBy("tanggal", "desc")
   );
 
   const snapshot = await getDocs(q);
@@ -135,7 +137,8 @@ export function subscribeAbsensiByHalaqohAndDateRange(
     absensiRef,
     where("halaqohId", "==", halaqohId),
     where("tanggal", ">=", Timestamp.fromDate(startDate)),
-    where("tanggal", "<=", Timestamp.fromDate(endDate))
+    where("tanggal", "<=", Timestamp.fromDate(endDate)),
+    orderBy("tanggal", "desc")
   );
 
   return onSnapshot(
@@ -258,6 +261,9 @@ export async function getHafalanBySantriIds(
         constraints.push(
           where("tanggalSetoran", "<=", Timestamp.fromDate(endDate))
         );
+      }
+      if (startDate || endDate) {
+        constraints.push(orderBy("tanggalSetoran", "desc"));
       }
 
       const q = query(hafalanRef, ...constraints);

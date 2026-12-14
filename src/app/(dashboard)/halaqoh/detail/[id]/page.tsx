@@ -540,15 +540,26 @@ export default function HalaqohDetailPage({ params }: PageProps) {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs font-bold text-foreground">
-                          {item.formattedCompletedJuzCount} / {item.formattedTargetJuz} Juz
+                          <div className="flex flex-col">
+                            <span>
+                              {item.formattedCompletedJuzCount} / {item.formattedTargetJuz} Juz
+                            </span>
+                            {item.hasExceededTarget && (
+                              <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                                +{item.formattedExtraJuzCompleted} Juz tambahan
+                              </span>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="text-xs">
                           <div
                             className="space-y-1"
                             title={
-                              item.totalAyatInTarget && item.totalAyatInTarget > 0
-                                ? `${item.memorizedAyatInTarget ?? 0} dari ${item.totalAyatInTarget} ayat target diselesaikan (${item.formattedProgressPercentage}%)`
-                                : undefined
+                              item.hasExceededTarget
+                                ? `Target ${item.formattedTargetJuz} Juz tercapai + ${item.formattedExtraJuzCompleted} Juz tambahan`
+                                : item.totalAyatInTarget && item.totalAyatInTarget > 0
+                                  ? `${item.memorizedAyatInTarget ?? 0} dari ${item.totalAyatInTarget} ayat target diselesaikan (${item.formattedProgressPercentage}%)`
+                                  : undefined
                             }
                           >
                             <Progress value={item.progressPercentage} className="h-1.5" />
@@ -622,9 +633,16 @@ export default function HalaqohDetailPage({ params }: PageProps) {
                     <div className="space-y-1.5 pt-2 border-t border-border/40">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground font-medium text-[11px]">Capaian Juz:</span>
-                        <span className="font-bold text-foreground font-mono">
-                          {item.formattedCompletedJuzCount} / {item.formattedTargetJuz} Juz
-                        </span>
+                        <div className="text-right">
+                          <span className="font-bold text-foreground font-mono">
+                            {item.formattedCompletedJuzCount} / {item.formattedTargetJuz} Juz
+                          </span>
+                          {item.hasExceededTarget && (
+                            <p className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                              +{item.formattedExtraJuzCompleted} Juz tambahan
+                            </p>
+                          )}
+                        </div>
                       </div>
 
                       <Progress value={item.progressPercentage} className="h-2 bg-muted/60" />

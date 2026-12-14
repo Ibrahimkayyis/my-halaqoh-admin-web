@@ -82,7 +82,7 @@ describe("SertifikasiTable Component", () => {
     expect(screen.getByText("Juz 1")).toBeInTheDocument();
   });
 
-  it("should show approve and reject buttons for pending status", () => {
+  it("should show approve and reject actions inside 3-dots dropdown for pending status", () => {
     const onApprove = vi.fn();
     const onReject = vi.fn();
     renderWithProviders(
@@ -93,38 +93,40 @@ describe("SertifikasiTable Component", () => {
       />
     );
 
-    const approveBtn = screen.getByRole("button", { name: /Setujui pengajuan Ahmad Fauzi/i });
-    expect(approveBtn).toBeInTheDocument();
-    fireEvent.click(approveBtn);
+    const actionTrigger = screen.getByRole("button", { name: /Aksi untuk Ahmad Fauzi/i });
+    fireEvent.click(actionTrigger);
+
+    const approveItem = screen.getByRole("menuitem", { name: /Setujui/i });
+    fireEvent.click(approveItem);
     expect(onApprove).toHaveBeenCalledWith(mockList[0]);
 
-    const rejectBtn = screen.getByRole("button", { name: /Tolak pengajuan Ahmad Fauzi/i });
-    expect(rejectBtn).toBeInTheDocument();
-    fireEvent.click(rejectBtn);
+    fireEvent.click(actionTrigger);
+    const rejectItem = screen.getByRole("menuitem", { name: /Tolak/i });
+    fireEvent.click(rejectItem);
     expect(onReject).toHaveBeenCalledWith(mockList[0]);
   });
 
-  it("should show input grade button for scheduled status", () => {
+  it("should show input grade action inside 3-dots dropdown for scheduled status", () => {
     const onGrade = vi.fn();
     renderWithProviders(
       <SertifikasiTable {...defaultProps} onGrade={onGrade} />
     );
 
-    const gradeBtn = screen.getByRole("button", { name: /Input nilai ujian Budi Santoso/i });
-    expect(gradeBtn).toBeInTheDocument();
-    fireEvent.click(gradeBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Aksi untuk Budi Santoso/i }));
+    const gradeItem = screen.getByRole("menuitem", { name: /Input Nilai/i });
+    fireEvent.click(gradeItem);
     expect(onGrade).toHaveBeenCalledWith(mockList[1]);
   });
 
-  it("should show detail button and trigger onDetail", () => {
+  it("should show detail action inside 3-dots dropdown and trigger onDetail", () => {
     const onDetail = vi.fn();
     renderWithProviders(
       <SertifikasiTable {...defaultProps} onDetail={onDetail} />
     );
 
-    const detailBtn = screen.getByRole("button", { name: /Lihat rincian Citra Dewi/i });
-    expect(detailBtn).toBeInTheDocument();
-    fireEvent.click(detailBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Aksi untuk Citra Dewi/i }));
+    const detailItem = screen.getByRole("menuitem", { name: /Lihat Rincian/i });
+    fireEvent.click(detailItem);
     expect(onDetail).toHaveBeenCalledWith(mockList[2]);
   });
 });
